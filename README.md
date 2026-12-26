@@ -1,49 +1,52 @@
 # Simulador Balístico 3D
 
-Simulador balístico interactivo desarrollado en Unity. Permite configurar parámetros físicos en tiempo real, proyectar trayectorias analíticas, resolver la simulación física de proyectiles e impactos contra estructuras destructibles de cuerpos rígidos, y gestionar la persistencia tanto local como remota mediante Unity Gaming Services (UGS).
+Simulador balístico interactivo desarrollado en Unity. Permite configurar parámetros físicos en tiempo real, proyectar trayectorias analíticas, resolver la simulación física de proyectiles e impactos contra estructuras destructibles de cuerpos rígidos, y guardar los resultados en la nube mediante Unity Gaming Services (UGS) o exportarlos a CSV.
+
+> **Jugar en el navegador:** https://tamara1001.itch.io/simuladorbalistico
 
 > **Video de demostración:** https://youtu.be/swQaoImI_dY
 
 ## De un vistazo
+- **Aspecto:** una estación de pruebas ilustrada en medio de un salar, con sombreado toon, contornos de pantalla completa y cielo y suelo propios. Los shaders están escritos en HLSL para URP.
 - **Qué es:** un simulador balístico 3D interactivo hecho en Unity, con física analítica y simulada, estructuras destructibles y persistencia en la nube.
-- **Alcance:** 27 scripts de C# (unas 4.700 líneas) y una escena principal. Fue un proyecto de la Universidad.
+- **Alcance:** 42 scripts de C# (unas 5.900 líneas) y una escena principal. Fue un proyecto de la Universidad.
 - **Arquitectura:** MVC desacoplado por eventos de C# y patrón Repository para la persistencia. Cada decisión está documentada como ADR al final de este README.
-- **Backend:** Unity Gaming Services (autenticación anónima y Cloud Save), con exportación local a CSV y SQLite.
+- **Backend:** Unity Gaming Services (autenticación anónima y Cloud Save), con exportación a CSV, que en la versión web se descarga desde el navegador.
 - **Calidad:** el cálculo físico está aislado en una clase pura, con tests unitarios NUnit en el Test Runner.
 
 ---
 
 ## Guía de Uso
 
-1. **Configuración de Disparo:** En el panel lateral derecho se ajustan el ángulo del cañón, la velocidad inicial (fuerza), la masa del proyectil, el radio de la bala y la gravedad.
-2. **Estructuras Objetivo:** Permite configurar proceduralmente la cantidad de filas, columnas y profundidad de la pared de cajas, así como el tamaño y masa de cada bloque.
-3. **Disparo:** El botón **DISPARAR** lanza el proyectil aplicando las fuerzas calculadas al Rigidbody.
-4. **Cámara PiP (Picture in Picture):** Ventana secundaria que realiza un seguimiento continuo y automático del proyectil en tiempo real durante su trayectoria de vuelo.
-5. **Pruebas en Lote (Batch Testing):** Menú desplegable para ejecutar simulaciones masivas iterando rangos de ángulo y velocidad con escala temporal acelerada (20x).
-6. **Persistencia y Recuperación en Nube (UGS):**
-   - **Guardar Configuración:** Sube el estado actual de los parámetros a Cloud Save.
-   - **Cargar Configuración:** Descarga la configuración persistida y sincroniza automáticamente los controles y el cañón.
-   - **Ver Historial:** Consulta en UGS todos los disparos realizados y despliega una lista detallada con resultados y estadísticas.
-7. **Exportar Datos Locales:** El botón **EXPORTAR CSV** genera un reporte con el historial completo de la sesión compatible con hojas de cálculo.
+1. **Tiro:** en la columna izquierda se ajustan el ángulo y la velocidad con reglas graduadas, botones o escribiendo el valor.
+2. **Proyectil, Blanco y Entorno:** secciones desplegables con la munición (preajustes, masa y radio), la pared de cajas (filas, columnas, capas, tamaño, masa y distancia), la gravedad, la velocidad del tiempo, la cámara lenta del impacto y el sonido.
+3. **Perfil del tiro:** la franja inferior dibuja en metros la trayectoria prevista y el tiro anterior, y anticipa si el tiro acierta, queda corto o pasa la pared.
+4. **Disparo:** durante el vuelo se ven el tiempo, la distancia, la altura y la velocidad en vivo, junto con la cámara que sigue a la bala. Se puede pausar y avanzar de a un paso de física.
+5. **Resultado:** al terminar, una tabla compara el tiro con el anterior.
+6. **Lote:** repite el tiro combinando rangos de ángulo y velocidad (hasta 200 disparos) a 20x.
+7. **Desafíos:** seis objetivos para practicar, cuyo avance queda guardado.
+8. **Nube:** guarda y recupera los parámetros, y muestra el historial de disparos de la sesión o de la nube.
+9. **Exportar CSV:** genera un archivo con todos los disparos de la sesión.
 
 ---
 
 ## Controles de Navegación
 
-Durante el modo de configuración, la cámara libre permite explorar el entorno de prueba:
-- **Clic Derecho Sostenido + Movimiento de Ratón:** Rotación y orientación orbital de la cámara.
+La cámara se mueve libremente, también durante el vuelo y en pausa:
+- **Clic Derecho Sostenido + Movimiento de Ratón:** Mirar alrededor.
 - **W, A, S, D:** Traslación hacia adelante, atrás, izquierda y derecha.
 - **Q / E:** Desplazamiento vertical (descenso / ascenso).
 - **Rueda del Ratón:** Control de zoom.
-- **Shift Izquierdo:** Modificador de velocidad de desplazamiento rápido.
+- **Shift:** Desplazamiento rápido.
+- **Espacio / P / R:** Disparar, pausar o reanudar, y reiniciar.
 
 ---
 
 ## Requisitos Técnicos
 
-- **Versión de Unity:** 2022.3 LTS o superior recomendada (probado en Unity 6000.3).
+- **Versión de Unity:** 6000.3 (URP 17).
 - **Servicios:** Unity Gaming Services (paquetes `com.unity.services.core`, `com.unity.services.authentication`, `com.unity.services.cloudsave`).
-- **Compatibilidad de Input:** Funciona tanto con el Input Manager clásico como con el nuevo Input System de Unity.
+- **Compatibilidad de Input:** Input System de Unity.
 
 ---
 
@@ -55,8 +58,8 @@ El sistema implementa el patrón arquitectónico **Model-View-Controller (MVC)**
 
 1. **Rendimiento (Performance):**
    - Estabilidad física mediante congelamiento de restricciones (`RigidbodyConstraints.FreezeAll`) en reposo para evitar cálculos innecesarios de microdesplazamiento en estructuras masivas, liberándose de forma reactiva (`UnfreezeAll`) al primer impacto.
-   - Algoritmo de desvinculación de cajas en complejidad O(1) con caché de referencias locales, evitando búsquedas globales recursivas en escena.
-   - Detección de colisiones optimizada en modo discreto para mantener una tasa de refresco estable (>60 FPS).
+   - Las cajas se reutilizan entre tiros (*pooling*) y hay un tope de 500 en la web y 1.500 en el resto.
+   - La bala usa detección de colisiones continua. Las cajas que tiene en su camino pasan a modo continuo justo antes del impacto, así no la atraviesan ni siquiera a 500 m/s.
 2. **Modificabilidad y Desacoplamiento:**
    - La vista (`SidePanelUI`) no interactúa de forma directa con el modelo de dominio (`BallisticParameters`), sino a través de la API pública del controlador (`SimulationManager`).
    - El subsistema de persistencia abstrae el proveedor de datos mediante la interfaz base `SimulationRepository`. Esto permite sustituir Unity Gaming Services por Firebase, AWS o almacenamiento en disco sin alterar la lógica de simulación.
@@ -65,7 +68,7 @@ El sistema implementa el patrón arquitectónico **Model-View-Controller (MVC)**
    - Cobertura de pruebas unitarias automatizadas con NUnit bajo el Unity Test Runner.
 4. **Trazabilidad y Auditoría:**
    - Persistencia remota en la nube por cada disparo completado.
-   - Almacenamiento local redundante en SQLite y exportación a formato CSV delimitado por punto y coma con codificación UTF-8 con BOM.
+   - Registro en memoria de la sesión y exportación a formato CSV delimitado por punto y coma con codificación UTF-8 con BOM.
 
 ---
 
@@ -82,19 +85,21 @@ El proyecto integra los servicios de backend de **Unity Gaming Services (Cloud S
   - Resultado del impacto (acierto o fallo junto con la distancia horizontal alcanzada).
   - Cantidad de cajas/objetos afectados por el choque.
 - **Estrategia de Claves Individuales:** Cada ejecución genera una clave única con el prefijo `simulation_<GUID>`, asegurando que los nuevos resultados no sobrescriban registros previos.
-- **Consulta de Historial:** A través del botón **VER HISTORIAL**, el cliente ejecuta una consulta asincrónica (`LoadAllAsync`), filtra los registros con el prefijo correspondiente, los deserializa y los presenta en un panel modal con interfaz desplazable, imprimiendo además el reporte consolidado en la consola de Unity.
+- **Consulta de Historial:** A través del botón **Historial**, el cliente ejecuta una consulta asincrónica (`LoadAllAsync`), filtra los registros con el prefijo correspondiente, los deserializa y los presenta en un panel modal con interfaz desplazable, imprimiendo además el reporte consolidado en la consola de Unity.
 
 ---
 
 ## Pruebas Unitarias (Unit Testing)
 
-Ubicadas en `Assets/_Project/Scripts/Tests/BulletPhysicsTests.cs`, ejecutables desde el entorno Unity Test Runner (`Window > General > Test Runner`):
+Ubicadas en `Assets/_Project/Scripts/Editor/Tests/BulletPhysicsTests.cs`, ejecutables desde el entorno Unity Test Runner (`Window > General > Test Runner`):
 
 - `MaxRange_At45Degrees_ReturnsTheoreticalMaximum`: Comprueba que el alcance máximo horizontal a 45 grados concuerde teóricamente con la fórmula (v0^2 / g).
 - `MaxHeight_At90Degrees_ReturnsCorrectPeak`: Valida la altura máxima vertical alcanzada a 90 grados.
 - `Position_AtTimeToApex_YEqualsOriginPlusMaxHeight`: Comprueba la posición vectorial exacta en el vértice superior de la parábola.
 - `Speed_AtApex_EqualsHorizontalVelocityComponent`: Verifica que la componente vertical de velocidad sea nula en el punto más alto del recorrido.
 - `TotalFlightTime_ReturnsDoubleOfTimeToApex`: Valida la simetría del tiempo total de vuelo en superficie nivelada.
+- `FlightTimeToGround_*` y `ComputeTrajectoryPoints_EndsOnTheGround_WhenMuzzleIsRaised`: Comprueban el tiempo de vuelo y la trayectoria prevista cuando el cañón está elevado.
+- `CountSteps_*` y `TargetGrid_ClampToLimit_NeverExceedsMaximum`: Verifican la cantidad de disparos de un lote y el tope de cajas.
 
 ---
 
@@ -120,10 +125,26 @@ Ubicadas en `Assets/_Project/Scripts/Tests/BulletPhysicsTests.cs`, ejecutables d
   - *Decisión:* Asignar identificadores únicos a cada registro con prefijo común (`simulation_<GUID>`) y recuperarlos mediante filtrado con `LoadAllAsync()`.
   - *Consecuencia:* Trazabilidad completa de simulaciones pasadas cumpliendo con los buenas prácticas de diseño de persistencia.
 
-- **ADR-05: Redundancia de Exportación Local (SQLite y CSV)**
+- **ADR-05: Exportación a CSV**
   - *Contexto:* Permitir la auditoría y análisis de datos fuera del entorno de Unity.
-  - *Decisión:* Registro en base de datos local SQLite combinado con exportación a CSV delimitado por punto y coma y codificación UTF-8 con BOM.
-  - *Consecuencia:* Compatibilidad directa e inmediata con Microsoft Excel y herramientas de procesamiento de datos externas.
+  - *Decisión:* Registrar la sesión en memoria y exportarla a CSV delimitado por punto y coma, con codificación UTF-8 con BOM. En WebGL el archivo se entrega como descarga del navegador.
+  - *Consecuencia:* Compatibilidad directa con Microsoft Excel y otras herramientas. Los datos que deben sobrevivir a la sesión se guardan en Cloud Save.
+
+- **ADR-06: Impacto resuelto por el motor de física**
+  - *Contexto:* El impulso artificial aplicado a cada caja y un collider agrandado hacían que el resultado no dependiera de la masa ni del radio elegidos.
+  - *Decisión:* Usar el radio real en el collider, agrandar solo el modelo visible de la bala y dejar que la cantidad de movimiento la transfiera PhysX.
+  - *Consecuencia:* La masa, el radio y la velocidad cambian de verdad el daño a la pared.
+
+- **ADR-07: La vista por estados**
+  - *Contexto:* La interfaz muestra cosas distintas al preparar, volar y terminar un tiro.
+  - *Decisión:* Publicar el estado de la simulación como una clase en la raíz de la interfaz y resolver con USS qué se muestra.
+  - *Consecuencia:* Rediseñar una pantalla no obliga a tocar la lógica.
+
+---
+
+## Créditos
+
+- Tipografía: [B612](https://github.com/polarsys/b612), con licencia SIL Open Font License 1.1.
 
 ---
 

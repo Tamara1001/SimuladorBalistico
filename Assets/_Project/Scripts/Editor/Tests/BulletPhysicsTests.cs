@@ -1,7 +1,8 @@
-#if UNITY_EDITOR
 using NUnit.Framework;
 using UnityEngine;
+using BallisticSimulator.Core;
 using BallisticSimulator.Physics;
+using BallisticSimulator.Targets;
 
 namespace BallisticSimulator.Tests
 {
@@ -89,6 +90,45 @@ namespace BallisticSimulator.Tests
             Assert.AreEqual(apexTime * 2f, totalTime, Tolerance,
                 "El tiempo total de vuelo sobre suelo plano debe ser exactamente el doble del tiempo al ápice.");
         }
+
+        [Test]
+        public void FlightTimeToGround_AtZeroHeight_MatchesTotalFlightTime()
+        {
+            Assert.AreEqual(
+                BulletPhysics.TotalFlightTime(35f, 80f, 9.81f),
+                BulletPhysics.FlightTimeToGround(35f, 80f, 9.81f, 0f), Tolerance);
+        }
+
+        [Test]
+        public void ComputeTrajectoryPoints_EndsOnTheGround_WhenMuzzleIsRaised()
+        {
+            var origin = new Vector3(0f, 2.3f, 0f);
+            Vector3[] rising = BulletPhysics.ComputeTrajectoryPoints(origin, 30f, 60f, 9.81f);
+            Vector3[] flat   = BulletPhysics.ComputeTrajectoryPoints(origin, 0f, 60f, 9.81f);
+
+            Assert.AreEqual(0f, rising[rising.Length - 1].y, Tolerance);
+            Assert.AreEqual(0f, flat[flat.Length - 1].y, Tolerance, "Con 0° la bala también cae por gravedad.");
+        }
+
+        [TestCase(10f, 80f, 10f, 8)]
+        [TestCase(100f, 100f, 1f, 1)]
+        [TestCase(0f, 1f, 0.1f, 11)]
+        [TestCase(80f, 10f, 10f, 0)]
+        public void CountSteps_IncludesBothEnds(float min, float max, float step, int expected)
+        {
+            Assert.AreEqual(expected, SimulationManager.CountSteps(min, max, step));
+        }
+
+        [Test]
+        public void TargetGrid_ClampToLimit_NeverExceedsMaximum()
+        {
+            var big   = new TargetGridConfig { Rows = 20, Columns = 20, Depth = 10 };
+            var small = new TargetGridConfig { Rows = 5, Columns = 5, Depth = 2 };
+
+            Assert.IsTrue(big.ClampToLimit(500));
+            Assert.AreEqual(400, big.TotalBoxes, "Recorta la profundidad y conserva el frente de 20 × 20.");
+            Assert.IsFalse(small.ClampToLimit(500));
+            Assert.AreEqual(50, small.TotalBoxes);
+        }
     }
 }
-#endif

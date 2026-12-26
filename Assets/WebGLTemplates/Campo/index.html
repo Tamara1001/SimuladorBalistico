@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <link rel="icon" href="TemplateData/favicon-32.png">
+  <style>
+    @font-face { font-family: B612; font-weight: 700; src: url(TemplateData/B612-Bold.ttf); }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe4ee; }
+    #game { display: block; width: 100vw; height: 100vh; outline: none; }
+    #loading {
+      position: fixed; inset: 0; display: flex; align-items: flex-end;
+      background: #cfe4ee url(TemplateData/fondo.jpg) center / cover;
+      font: 700 16px/1.4 B612, system-ui, sans-serif; color: #12263f;
+    }
+    #card { width: 100%; box-sizing: border-box; padding: 18px 28px 22px; background: #f9fbfc; border-top: 3px solid #12263f; }
+    #track { height: 10px; margin-top: 10px; border: 2px solid #12263f; }
+    #fill { width: 0; height: 100%; background: #1849d6; }
+    #loading.is-failed #track { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="-1"></canvas>
+  <div id="loading">
+    <div id="card">
+      <div id="message">Cargando el simulador</div>
+      <div id="track" role="progressbar" aria-label="Carga"><div id="fill"></div></div>
+    </div>
+  </div>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    const loading = document.getElementById("loading");
+    const message = document.getElementById("message");
+
+    function fail(text) {
+      loading.hidden = false;
+      loading.style.display = "flex";
+      loading.classList.add("is-failed");
+      message.textContent = text;
+    }
+
+    createUnityInstance(document.getElementById("game"), {
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      // En pantallas muy densas, renderizar a más de 2x cuesta mucho y casi no se nota.
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    }, (progress) => {
+      document.getElementById("fill").style.width = (progress * 100) + "%";
+    }).then(() => {
+      loading.style.display = "none";
+      document.getElementById("game").focus();
+    }).catch(() => {
+      fail("No se pudo cargar el simulador. Recargá la página o probá con otro navegador.");
+    });
+  </script>
+</body>
+</html>

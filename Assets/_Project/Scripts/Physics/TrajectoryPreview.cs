@@ -1,84 +1,137 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BallisticSimulator.Physics
 {
     /// <summary>
-    /// Dibuja en tiempo real la trayectoria proyectada de la bala usando un LineRenderer.
-    /// Se actualiza automáticamente cada vez que se llama a <see cref="UpdatePreview"/>.
+    /// Dibuja la trayectoria prevista, el punto donde caería la bala y el recorrido del tiro anterior.
+    /// Las líneas mantienen un grosor parejo en pantalla, así se leen igual a 5 m que a 200 m.
     /// </summary>
-    [RequireComponent(typeof(LineRenderer))]
     public class TrajectoryPreview : MonoBehaviour
     {
-        // ── Inspector ─────────────────────────────────────────────────────────────
-        [Header("Apariencia")]
-        [Tooltip("Número de segmentos de la curva (más segmentos = curva más suave).")]
-        [Range(30, 300)]
-        [SerializeField] private int _steps = 120;
+        private const int   WidthKeys       = 10;
+        private const int   MarkerSegments  = 40;
+        private const float MarkerHeight    = 0.06f; // sobre el suelo, para que no titile
+        private const float DashMeters      = 1.6f;
 
-        [Tooltip("Ancho de la línea de trayectoria.")]
-        [SerializeField] private float _lineWidth = 0.05f;
+        private static readonly int DashId = Shader.PropertyToID("_Dash");
 
-        [Tooltip("Color de la línea de trayectoria.")]
-        [SerializeField] private Color _lineColor = new Color(0.2f, 1f, 0.4f, 0.85f);
+        [SerializeField] private LineRenderer _previewLine;
+        [SerializeField] private LineRenderer _previousShotLine;
+        [SerializeField] private LineRenderer _landingMarker;
 
-        [Tooltip("Material para la línea punteada (asignar desde el inspector).")]
-        [SerializeField] private Material _dottedMaterial;
+        [Tooltip("Número de segmentos de la curva.")]
+        [SerializeField, Range(30, 300)] private int _steps = 120;
 
-        [Header("Mundo")]
         [Tooltip("Altura Y del suelo (world-space).")]
         [SerializeField] private float _groundY = 0f;
 
-        // ── Componentes ───────────────────────────────────────────────────────────
-        private LineRenderer _lr;
+        [Tooltip("Grosor de línea, como fracción de la distancia a la cámara.")]
+        [SerializeField] private float _screenWidth = 0.0045f;
 
-        // ── Unity ────────────────────────────────────────────────────────────────
-        private void Awake()
-        {
-            _lr = GetComponent<LineRenderer>();
-            ConfigureLineRenderer();
-        }
+        private Vector3[] _previewPoints;
+        private Vector3[] _previousPoints;
+        private MaterialPropertyBlock _properties;
+        private readonly Keyframe[] _keys = new Keyframe[WidthKeys];
 
-        private void ConfigureLineRenderer()
-        {
-            _lr.useWorldSpace    = true;
-            _lr.startWidth       = _lineWidth;
-            _lr.endWidth         = _lineWidth * 0.3f; // se afina al final
-            _lr.startColor       = _lineColor;
-            _lr.endColor         = new Color(_lineColor.r, _lineColor.g, _lineColor.b, 0.1f);
-            _lr.numCornerVertices = 4;
-            _lr.numCapVertices    = 4;
-
-            if (_dottedMaterial != null)
-                _lr.material = _dottedMaterial;
-        }
-
-        // ── API pública ───────────────────────────────────────────────────────────
-
-        /// <summary>
-        /// Recalcula y redibuja la trayectoria con los parámetros actuales.
-        /// Llamar cada vez que el usuario mueve un slider.
-        /// </summary>
+        /// <summary>Recalcula la trayectoria prevista y la muestra.</summary>
         public void UpdatePreview(Vector3 origin, float angleDeg, float v0, float gravity)
         {
-            Vector3[] points = BulletPhysics.ComputeTrajectoryPoints(
-                origin, angleDeg, v0, gravity, _groundY, _steps);
-
-            _lr.positionCount = points.Length;
-            _lr.SetPositions(points);
-            _lr.enabled = true;
+            _previewPoints = BulletPhysics.ComputeTrajectoryPoints(origin, angleDeg, v0, gravity, _groundY, _steps);
+            SetPoints(_previewLine, _previewPoints);
+            SetDashLength();
+            Show();
         }
 
-        /// <summary>Oculta la línea de trayectoria (ej: durante el vuelo real).</summary>
-        public void Hide() => _lr.enabled = false;
-
-        /// <summary>Muestra la línea de trayectoria.</summary>
-        public void Show() => _lr.enabled = true;
-
-        // ── Propiedades ───────────────────────────────────────────────────────────
-        public float GroundY
+        /// <summary>Deja marcado un recorrido para compararlo con el próximo tiro.</summary>
+        public void SetPreviousShot(IReadOnlyList<Vector3> path)
         {
-            get => _groundY;
-            set => _groundY = value;
+            if (path == null || path.Count < 2) return;
+
+            // Con unos 200 puntos alcanza: un vuelo largo registra miles.
+            int stride = Mathf.Max(1, path.Count / 200);
+            var points = new List<Vector3>(path.Count / stride + 2);
+            for (int i = 0; i < path.Count; i += stride) points.Add(path[i]);
+            points.Add(path[path.Count - 1]);
+
+            _previousPoints = points.ToArray();
+            SetPoints(_previousShotLine, _previousPoints);
+            _previousShotLine.enabled = true;
+        }
+
+        public void Hide() => SetPreviewVisible(false);
+
+        public void Show() => SetPreviewVisible(true);
+
+        private void Awake()
+        {
+            _previewLine.enabled      = false;
+            _previousShotLine.enabled = false;
+            _landingMarker.enabled    = false;
+        }
+
+        private void LateUpdate()
+        {
+            var cam = UnityEngine.Camera.main;
+            if (cam == null) return;
+
+            Vector3 eye = cam.transform.position;
+            if (_previewLine.enabled) ApplyScreenWidth(_previewLine, _previewPoints, eye, 1f);
+            if (_previousShotLine.enabled) ApplyScreenWidth(_previousShotLine, _previousPoints, eye, 0.6f);
+            if (_landingMarker.enabled) UpdateMarker(eye);
+        }
+
+        private void SetPreviewVisible(bool visible)
+        {
+            bool show = visible && _previewPoints != null;
+            _previewLine.enabled   = show;
+            _landingMarker.enabled = show;
+        }
+
+        // La textura de la línea va de 0 a 1 en todo su largo: pasar los metros a esa escala.
+        private void SetDashLength()
+        {
+            float length = 0f;
+            for (int i = 1; i < _previewPoints.Length; i++)
+                length += Vector3.Distance(_previewPoints[i - 1], _previewPoints[i]);
+
+            _properties ??= new MaterialPropertyBlock();
+            _properties.SetFloat(DashId, DashMeters / Mathf.Max(length, DashMeters));
+            _previewLine.SetPropertyBlock(_properties);
+        }
+
+        private static void SetPoints(LineRenderer line, Vector3[] points)
+        {
+            line.positionCount = points.Length;
+            line.SetPositions(points);
+        }
+
+        private void ApplyScreenWidth(LineRenderer line, Vector3[] points, Vector3 eye, float scale)
+        {
+            for (int i = 0; i < WidthKeys; i++)
+            {
+                float t     = i / (WidthKeys - 1f);
+                int   index = Mathf.RoundToInt(t * (points.Length - 1));
+                _keys[i] = new Keyframe(t, Vector3.Distance(eye, points[index]) * _screenWidth * scale);
+            }
+
+            line.widthCurve = new AnimationCurve(_keys);
+        }
+
+        private void UpdateMarker(Vector3 eye)
+        {
+            Vector3 landing  = _previewPoints[_previewPoints.Length - 1];
+            float   distance = Vector3.Distance(eye, landing);
+            float   radius   = Mathf.Clamp(distance * 0.022f, 0.5f, 12f);
+
+            _landingMarker.positionCount   = MarkerSegments;
+            _landingMarker.widthMultiplier = distance * _screenWidth;
+            for (int i = 0; i < MarkerSegments; i++)
+            {
+                float a = i * Mathf.PI * 2f / MarkerSegments;
+                _landingMarker.SetPosition(i, new Vector3(
+                    landing.x + Mathf.Cos(a) * radius, _groundY + MarkerHeight, landing.z + Mathf.Sin(a) * radius));
+            }
         }
     }
 }

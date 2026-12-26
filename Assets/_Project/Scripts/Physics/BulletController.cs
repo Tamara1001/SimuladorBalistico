@@ -1,18 +1,30 @@
 using System;
+using System.Collections.Generic;
+using BallisticSimulator.Targets;
 using UnityEngine;
 
 namespace BallisticSimulator.Physics
 {
     /// <summary>
-    /// MonoBehaviour que anima la bala en la escena usando físicas nativas de Unity (Rigidbody).
-    /// Cumple con los requerimientos académicos: usa AddForce, OnCollisionEnter y Continuous Dynamic.
-    /// Para mantener exactitud con el Preview, la resistencia al aire (Drag) es nula
-    /// y la gravedad se aplica manualmente como una aceleración.
+    /// Proyectil con físicas nativas de Unity (Rigidbody, OnCollisionEnter y Continuous Dynamic).
+    /// La resistencia al aire es nula para que el vuelo coincida con el preview analítico.
+    ///
+    /// El collider mide exactamente el radio configurado. Lo que se agranda es solo la malla
+    /// (<see cref="_visual"/>), porque una bala de pocos milímetros sería invisible en pantalla.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     [RequireComponent(typeof(SphereCollider))]
     public class BulletController : MonoBehaviour
     {
+        private const float VisualMagnification = 4f;
+        private const float MinVisualDiameter   = 0.45f;
+        private const float MaxVisualDiameter   = 1.4f;
+        private const float LookAheadSteps      = 2f;
+
+        [Tooltip("Malla de la bala. Se escala aparte del collider para que siempre se vea.")]
+        [SerializeField] private Transform _visual;
+        [SerializeField] private TrailRenderer _trail;
+
         // ── Parámetros de vuelo (asignados por SimulationManager) ─────────────────
         [HideInInspector] public Vector3 Origin;
         [HideInInspector] public float   AngleDegrees;
@@ -24,47 +36,52 @@ namespace BallisticSimulator.Physics
         // ── Estado interno ────────────────────────────────────────────────────────
         private float _elapsedTime;
         private bool  _flying;
-        private bool  _paused;
+        private bool  _targetsWarned;
         private float _groundY;
 
         private Rigidbody      _rb;
         private SphereCollider _col;
-        private TrailRenderer  _trail;
+
+        private readonly RaycastHit[]  _lookAheadHits = new RaycastHit[32];
+        private readonly List<Vector3> _path          = new List<Vector3>(256);
 
         // ── Eventos ───────────────────────────────────────────────────────────────
-        public event Action<Vector3, float>             OnLanded;
+        /// <summary>
+        /// Se dispara justo antes del contacto con una caja, para descongelar la estructura
+        /// y que la bala no rebote contra una pared rígida.
+        /// </summary>
+        public event Action OnTargetAhead;
+
+        /// <summary>Se dispara cuando la bala toca el suelo. Parámetros: posición y tiempo de vuelo.</summary>
+        public event Action<Vector3, float> OnLanded;
+
+        /// <summary>
+        /// Se dispara cuando la bala golpea un target.
+        /// Parámetros: posición, tiempo, target, velocidad relativa e impulso.
+        /// </summary>
         public event Action<Vector3, float, GameObject, float, float> OnHit;
 
         // ── Propiedades de lectura ────────────────────────────────────────────────
-        public float ElapsedTime      => _elapsedTime;
+        public float ElapsedTime => _elapsedTime;
+        public bool  IsFlying    => _flying;
+
+        /// <summary>Altura máxima alcanzada, en metros sobre la boca del cañón.</summary>
         public float MaxHeightReached { get; private set; }
-        public bool  IsFlying         => _flying;
+
+        /// <summary>Recorrido real del último vuelo, para comparar un tiro con el siguiente.</summary>
+        public IReadOnlyList<Vector3> Path => _path;
 
         // ── Unity ────────────────────────────────────────────────────────────────
         private void Awake()
         {
             _rb  = GetComponent<Rigidbody>();
             _col = GetComponent<SphereCollider>();
-            _col.isTrigger = false; // <-- CRÍTICO: Si está en true, nunca choca.
+            _col.isTrigger = false; // Si está en true, nunca choca.
 
-            // Configurar Rigidbody ideal (vacío) para que sea 100% predecible matemáticamente
-            _rb.useGravity             = false; // Aplicamos gravedad manual en FixedUpdate
-            _rb.linearDamping                   = 0f;
-            _rb.angularDamping            = 0f;
+            _rb.linearDamping          = 0f;
+            _rb.angularDamping         = 0f;
             _rb.interpolation          = RigidbodyInterpolation.Interpolate;
-            _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; // Evita el Tunneling
-
-            // Efecto visual de rastro
-            _trail = GetComponent<TrailRenderer>();
-            if (_trail == null)
-            {
-                _trail = gameObject.AddComponent<TrailRenderer>();
-                _trail.time = 0.4f;
-                _trail.startWidth = 0.3f;
-                _trail.endWidth = 0.05f;
-                _trail.material = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
-                _trail.material.color = new Color(0.2f, 1f, 0.4f);
-            }
+            _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         }
 
         /// <summary>Inicia el vuelo de la bala desde <see cref="Origin"/>.</summary>
@@ -73,101 +90,115 @@ namespace BallisticSimulator.Physics
             _groundY         = groundY;
             _elapsedTime     = 0f;
             _flying          = true;
-            _paused          = false;
-            MaxHeightReached = Origin.y;
+            _targetsWarned   = false;
+            MaxHeightReached = 0f;
 
-            // Quitar parentesco o articulaciones por si en el disparo anterior quedó pegada a una caja
-            transform.SetParent(null, true);
-            var joint = GetComponent<FixedJoint>();
-            if (joint != null) Destroy(joint);
+            float radius = Mathf.Max(0.001f, BulletRadiusMm / 1000f);
+            transform.localScale = Vector3.one;
+            transform.position   = Origin;
+            _rb.position         = Origin;
+            _col.radius          = radius;
 
-            if (_trail != null) _trail.emitting = false;
-            transform.position = Origin;
-            if (_trail != null) 
+            float visualDiameter = Mathf.Clamp(radius * 2f * VisualMagnification, MinVisualDiameter, MaxVisualDiameter);
+            if (_visual != null)
             {
+                _visual.localScale    = Vector3.one * visualDiameter;
+                _visual.localPosition = Vector3.zero;
+            }
+
+            if (_trail != null)
+            {
+                _trail.widthMultiplier = visualDiameter * 0.8f;
                 _trail.Clear();
                 _trail.emitting = true;
             }
 
-            // Escala visual y tamaño del collider
-            float visualDiameter = Mathf.Max(0.5f, (BulletRadiusMm / 1000f) * 40f);
-            transform.localScale = Vector3.one * visualDiameter;
-            _col.radius          = 0.5f; // Relativo al localScale
+            _path.Clear();
+            _path.Add(Origin);
 
-            // Aplicar propiedades físicas que vienen de la UI
-            _rb.mass = BulletMassG / 1000f; // Convertir gramos a Kg
-            _rb.useGravity = true;
-            UnityEngine.Physics.gravity = new Vector3(0, -Gravity, 0); // Ajustar el mundo a nuestro slider
-
-            // Aplicar velocidad inicial como impulso (matemáticamente puro)
-            float rad = AngleDegrees * Mathf.Deg2Rad;
-            Vector3 initialVelVector = new Vector3(
-                Mathf.Cos(rad) * InitialVelocity,
-                Mathf.Sin(rad) * InitialVelocity,
-                0f
-            );
-
+            _rb.mass        = Mathf.Max(0.0001f, BulletMassG / 1000f); // gramos → kg
             _rb.isKinematic = false;
-            _rb.linearVelocity    = initialVelVector;
+            _rb.useGravity  = true;
+            UnityEngine.Physics.gravity = new Vector3(0f, -Gravity, 0f);
+
+            _rb.linearVelocity  = BulletPhysics.Velocity(AngleDegrees, InitialVelocity, Gravity, 0f);
             _rb.angularVelocity = Vector3.zero;
-        }
-
-        /// <summary>Pausa o reanuda el vuelo (simulando un "freeze" en el aire).</summary>
-        public void SetPaused(bool paused)
-        {
-            _paused = paused;
-            _rb.isKinematic = paused; // Al pausar, se congela la física
-        }
-
-        /// <summary>Avanza exactamente un frame de física.</summary>
-        public void StepOneFrame()
-        {
-            // Solo útil si mantenemos un modo manual avanzado, pero Unity Physics lo hace automático
-            // en este modo no se recomienda usar StepOneFrame porque el Rigidbody es manejado por el motor.
         }
 
         private void FixedUpdate()
         {
-            if (!_flying || _paused) return;
+            if (!_flying) return;
 
             _elapsedTime += Time.fixedDeltaTime;
+            _path.Add(transform.position);
 
-            // Registrar altura máxima
             float height = transform.position.y - Origin.y;
             if (height > MaxHeightReached) MaxHeightReached = height;
 
-            // Orientar la bala en la dirección en la que viaja
-            if (_rb.linearVelocity.sqrMagnitude > 0.01f)
-            {
-                transform.rotation = Quaternion.LookRotation(_rb.linearVelocity.normalized);
-            }
+            Vector3 velocity = _rb.linearVelocity;
+            if (velocity.sqrMagnitude > 0.01f)
+                transform.rotation = Quaternion.LookRotation(velocity.normalized);
 
-            // Fallback de suelo (por si no hay collider de piso debajo de groundY)
+            WarnTargetsAhead(velocity);
+
+            // El plano del suelo es finito: si la bala se va más lejos, la detenemos igual a esa altura.
             if (transform.position.y <= _groundY)
             {
-                TriggerLanded(new Vector3(transform.position.x, _groundY, transform.position.z));
+                var landing = new Vector3(transform.position.x, _groundY, transform.position.z);
+                _rb.isKinematic    = true;
+                transform.position = landing + Vector3.up * _col.radius;
+                TriggerLanded(landing);
             }
         }
 
-        // ── Detección de Colisiones (Requisito Académico) ───────────────────────────
+        private void LateUpdate()
+        {
+            if (_visual == null) return;
+
+            // La malla es más grande que el collider: levantarla para que no se hunda en el piso.
+            Vector3 pos    = transform.position;
+            float   radius = _visual.localScale.y * 0.5f;
+            _visual.position = new Vector3(pos.x, Mathf.Max(pos.y, _groundY + radius), pos.z);
+        }
+
+        /// <summary>
+        /// Mira el tramo que la bala recorre en los próximos pasos de física. Las cajas de ese tramo
+        /// pasan a detección continua, porque a alta velocidad la bala las atravesaría.
+        /// </summary>
+        private void WarnTargetsAhead(Vector3 velocity)
+        {
+            float distance = velocity.magnitude * Time.fixedDeltaTime * LookAheadSteps;
+            if (distance <= 0f) return;
+
+            int count = UnityEngine.Physics.SphereCastNonAlloc(
+                transform.position, _col.radius, velocity.normalized, _lookAheadHits, distance);
+
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                if (!_lookAheadHits[i].collider.TryGetComponent(out TargetBox box)) continue;
+                box.PrepareForFastImpact();
+                found = true;
+            }
+
+            if (!found || _targetsWarned) return;
+            _targetsWarned = true;
+            OnTargetAhead?.Invoke();
+        }
+
+        // ── Detección de colisiones (requisito académico) ─────────────────────────
         private void OnCollisionEnter(Collision collision)
         {
             if (!_flying) return;
 
-            // Contacto principal
             Vector3 hitPoint = collision.GetContact(0).point;
 
             if (collision.gameObject.CompareTag("Target"))
             {
-                _flying = false; // Detenemos el registro de vuelo para las estadísticas
-                
-                // La bala de cañón golpeará y transferirá su brutal momentum a la caja
-                // sin quedarse "pegada" a ella, lo cual es físicamente correcto para artillería pesada.
-
-                float relVel = collision.relativeVelocity.magnitude;
-                float impulse = collision.impulse.magnitude;
-
-                OnHit?.Invoke(hitPoint, _elapsedTime, collision.gameObject, relVel, impulse);
+                _flying = false;
+                _path.Add(hitPoint);
+                OnHit?.Invoke(hitPoint, _elapsedTime, collision.gameObject,
+                    collision.relativeVelocity.magnitude, collision.impulse.magnitude);
             }
             else if (collision.gameObject.CompareTag("Ground"))
             {
@@ -179,7 +210,8 @@ namespace BallisticSimulator.Physics
         {
             if (!_flying) return;
             _flying = false;
-            // No la desactivamos para que siga viéndose en el piso
+            _path.Add(pos);
+            // La bala no se desactiva: queda visible en el piso hasta el próximo tiro.
             OnLanded?.Invoke(pos, _elapsedTime);
         }
     }

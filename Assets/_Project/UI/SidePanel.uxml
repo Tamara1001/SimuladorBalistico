@@ -1,182 +1,288 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
-    <Style src="Styles/MilitaryDark.uss"/>
-    <ui:VisualElement name="hud-root" class="hud-root">
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:bs="BallisticSimulator.UI">
+    <Style src="Styles/TablaDeTiro.uss"/>
+    <ui:VisualElement name="hud-root" class="hud-root" picking-mode="Ignore">
 
-        <!-- HEADER (TOP CENTER) -->
-        <ui:VisualElement class="hud-header">
-            <ui:Label text="SIMULADOR BALÍSTICO" class="hud-title"/>
-        </ui:VisualElement>
-
-        <!-- LEFT PANEL (MUNICIÓN) -->
-        <ui:VisualElement class="hud-panel hud-left">
-            <ui:Label text="> MÓDULO: MUNICIÓN" class="panel-heading"/>
-            <ui:VisualElement class="panel-content">
-                <ui:VisualElement class="field-row">
-                    <ui:Label text="PREAJUSTE" class="field-label"/>
-                    <ui:DropdownField name="preset-dropdown" class="dropdown"/>
+        <!-- Columna: todo lo que se ajusta antes de tirar -->
+        <ui:VisualElement name="column" class="column">
+            <ui:VisualElement class="title-bar">
+                <ui:Label text="Simulador balístico" class="title"/>
+                <ui:Button name="btn-challenges" class="link-button"/>
+            </ui:VisualElement>
+            <ui:VisualElement class="locks-in-batch fixed">
+            <ui:VisualElement class="magnitude">
+                <ui:VisualElement class="magnitude-head">
+                    <ui:Label text="Ángulo" class="bold"/>
+                    <ui:VisualElement class="stepper">
+                        <ui:RepeatButton name="angle-minus" text="-" tooltip="Bajar"/>
+                        <ui:TextField name="angle-field"/>
+                        <ui:Label text="°" class="unit"/>
+                        <ui:RepeatButton name="angle-plus" text="+" tooltip="Subir"/>
+                    </ui:VisualElement>
                 </ui:VisualElement>
-                
-                <ui:VisualElement class="field-row" style="margin-top: 10px;">
-                    <ui:Label text="ÁNGULO (°)" class="field-label"/>
-                    <ui:Slider name="angle-slider" low-value="0" high-value="90" value="10" class="param-slider"/>
-                    <ui:FloatField name="angle-field" value="10" class="param-field"/>
+                <bs:ScaleSlider name="angle-slider" marks="0,30,60,90" minor-step="5" drag-step="1" class="ruler"/>
+            </ui:VisualElement>
+            <ui:VisualElement class="magnitude">
+                <ui:VisualElement class="magnitude-head">
+                    <ui:Label text="Velocidad" class="bold"/>
+                    <ui:VisualElement class="stepper">
+                        <ui:RepeatButton name="velocity-minus" text="-" tooltip="Bajar"/>
+                        <ui:TextField name="velocity-field"/>
+                        <ui:Label text="m/s" class="unit"/>
+                        <ui:RepeatButton name="velocity-plus" text="+" tooltip="Subir"/>
+                    </ui:VisualElement>
                 </ui:VisualElement>
-
-                <ui:VisualElement class="field-row">
-                    <ui:Label text="VELOCIDAD (m/s)" class="field-label"/>
-                    <ui:Slider name="velocity-slider" low-value="10" high-value="500" value="45" class="param-slider"/>
-                    <ui:FloatField name="velocity-field" value="45" class="param-field"/>
-                </ui:VisualElement>
-
-                <ui:VisualElement class="field-row">
-                    <ui:Label text="MASA (g)" class="field-label"/>
-                    <ui:Slider name="mass-slider" low-value="0.5" high-value="10000" value="5400" class="param-slider"/>
-                    <ui:FloatField name="mass-field" value="5400" class="param-field"/>
-                </ui:VisualElement>
-
-                <ui:VisualElement class="field-row">
-                    <ui:Label text="RADIO (mm)" class="field-label"/>
-                    <ui:Slider name="radius-slider" low-value="1" high-value="200" value="58" class="param-slider"/>
-                    <ui:FloatField name="radius-field" value="58" class="param-field"/>
-                </ui:VisualElement>
-
-                <ui:VisualElement class="field-row" style="margin-top: 15px; border-top-width: 1px; border-color: rgba(0, 143, 17, 0.3); padding-top: 10px;">
-                    <ui:Label text="GRAVEDAD (m/s²)" class="field-label"/>
-                    <ui:Slider name="gravity-slider" low-value="1" high-value="25" value="9.81" class="param-slider"/>
-                    <ui:FloatField name="gravity-field" value="9.81" class="param-field"/>
-                </ui:VisualElement>
-
-                <ui:VisualElement class="field-row">
-                    <ui:Label text="VEL. SIM (x)" class="field-label"/>
-                    <ui:Slider name="timescale-slider" low-value="0.1" high-value="3.0" value="1.0" class="param-slider"/>
-                    <ui:FloatField name="timescale-field" value="1.0" class="param-field"/>
+                <bs:ScaleSlider name="velocity-slider" marks="10,50,100,500" logarithmic="true" drag-step="1" class="ruler"/>
+            </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="actions">
+                <ui:Button name="btn-fire" text="Disparar" class="fire locks-in-batch" tooltip="Espacio"/>
+                <ui:VisualElement class="action-pair">
+                    <ui:Button name="btn-reset" text="Reiniciar" class="button is-first"/>
+                    <ui:Button name="btn-export" text="Exportar CSV" class="button"/>
                 </ui:VisualElement>
             </ui:VisualElement>
-        </ui:VisualElement>
-
-        <!-- RIGHT PANEL (OBJETOS Y RESULTADOS) -->
-        <ui:VisualElement class="hud-panel hud-right">
-            <ui:Label text="> MÓDULO: OBJETIVOS" class="panel-heading"/>
-            <ui:VisualElement class="panel-content">
-                <ui:VisualElement class="field-row">
-                    <ui:Label text="FILAS" class="field-label"/>
-                    <ui:SliderInt name="rows-slider" low-value="1" high-value="20" value="5" class="param-slider"/>
-                    <ui:IntegerField name="rows-field" value="5" class="param-field"/>
+            <ui:ScrollView class="sections" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="section">
+                    <ui:Button name="tab-ammo" class="section-header">
+                        <ui:VisualElement class="arrow" picking-mode="Ignore"/>
+                        <ui:Label text="Proyectil" class="section-title" picking-mode="Ignore"/>
+                        <ui:Label name="sum-ammo" class="section-summary" picking-mode="Ignore"/>
+                    </ui:Button>
+                    <ui:VisualElement name="panel-ammo" class="section-body locks-in-batch">
+                        <ui:VisualElement class="row">
+                            <ui:Label text="Preajuste" class="caption"/>
+                            <ui:DropdownField name="preset-dropdown" class="preset"/>
+                        </ui:VisualElement>
+                        <ui:VisualElement class="row">
+                            <ui:Label text="Masa" class="caption"/>
+                            <bs:ScaleSlider name="mass-slider" logarithmic="true" class="row-slider"/>
+                            <ui:VisualElement class="box">
+                                <ui:TextField name="mass-field"/>
+                                <ui:Label text="g" class="unit"/>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement class="row">
+                            <ui:Label text="Radio" class="caption"/>
+                            <bs:ScaleSlider name="radius-slider" logarithmic="true" class="row-slider"/>
+                            <ui:VisualElement class="box">
+                                <ui:TextField name="radius-field"/>
+                                <ui:Label text="mm" class="unit"/>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                 </ui:VisualElement>
-
-                <ui:VisualElement class="field-row">
-                    <ui:Label text="COLUMNAS" class="field-label"/>
-                    <ui:SliderInt name="cols-slider" low-value="1" high-value="20" value="5" class="param-slider"/>
-                    <ui:IntegerField name="cols-field" value="5" class="param-field"/>
+                <ui:VisualElement class="section">
+                    <ui:Button name="tab-wall" class="section-header">
+                        <ui:VisualElement class="arrow" picking-mode="Ignore"/>
+                        <ui:Label text="Blanco" class="section-title" picking-mode="Ignore"/>
+                        <ui:Label name="sum-wall" class="section-summary" picking-mode="Ignore"/>
+                    </ui:Button>
+                    <ui:VisualElement name="panel-wall" class="section-body locks-in-batch">
+                        <ui:VisualElement class="minis">
+                            <ui:VisualElement class="mini is-first">
+                                <ui:Label text="Filas" class="mini-caption"/>
+                                <ui:VisualElement class="box"><ui:TextField name="rows-field"/></ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement class="mini">
+                                <ui:Label text="Columnas" class="mini-caption"/>
+                                <ui:VisualElement class="box"><ui:TextField name="cols-field"/></ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement class="mini">
+                                <ui:Label text="Capas" class="mini-caption"/>
+                                <ui:VisualElement class="box"><ui:TextField name="depth-field"/></ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement class="row">
+                            <ui:Label text="Tamaño" class="caption"/>
+                            <bs:ScaleSlider name="boxsize-slider" logarithmic="true" class="row-slider"/>
+                            <ui:VisualElement class="box">
+                                <ui:TextField name="boxsize-field"/>
+                                <ui:Label text="m" class="unit"/>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement class="row">
+                            <ui:Label text="Masa" class="caption"/>
+                            <bs:ScaleSlider name="boxmass-slider" logarithmic="true" class="row-slider"/>
+                            <ui:VisualElement class="box">
+                                <ui:TextField name="boxmass-field"/>
+                                <ui:Label text="kg" class="unit"/>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement class="row">
+                            <ui:Label text="Distancia" class="caption"/>
+                            <bs:ScaleSlider name="boxdist-slider" drag-step="1" class="row-slider"/>
+                            <ui:VisualElement class="box">
+                                <ui:TextField name="boxdist-field"/>
+                                <ui:Label text="m" class="unit"/>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                 </ui:VisualElement>
-
-                <ui:VisualElement class="field-row">
-                    <ui:Label text="PROFUNDIDAD" class="field-label"/>
-                    <ui:SliderInt name="depth-slider" low-value="1" high-value="10" value="2" class="param-slider"/>
-                    <ui:IntegerField name="depth-field" value="2" class="param-field"/>
+                <ui:VisualElement class="section">
+                    <ui:Button name="tab-world" class="section-header">
+                        <ui:VisualElement class="arrow" picking-mode="Ignore"/>
+                        <ui:Label text="Entorno" class="section-title" picking-mode="Ignore"/>
+                        <ui:Label name="sum-world" class="section-summary" picking-mode="Ignore"/>
+                    </ui:Button>
+                    <ui:VisualElement name="panel-world" class="section-body locks-in-batch">
+                        <ui:VisualElement class="row">
+                            <ui:Label text="Gravedad" class="caption"/>
+                            <bs:ScaleSlider name="gravity-slider" drag-step="0.1" class="row-slider"/>
+                            <ui:VisualElement class="box">
+                                <ui:TextField name="gravity-field"/>
+                                <ui:Label text="m/s²" class="unit"/>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement class="row">
+                            <ui:Label text="Tiempo" class="caption"/>
+                            <bs:ScaleSlider name="timescale-slider" drag-step="0.1" class="row-slider"/>
+                            <ui:VisualElement class="box">
+                                <ui:TextField name="timescale-field"/>
+                                <ui:Label text="×" class="unit"/>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement class="row">
+                            <ui:Toggle name="toggle-slowmo" text="Impacto lento"/>
+                            <ui:Toggle name="toggle-sound" text="Sonido"/>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                 </ui:VisualElement>
-
-                <ui:VisualElement class="field-row" style="margin-top: 10px; border-top-width: 1px; border-color: rgba(0, 143, 17, 0.3); padding-top: 10px;">
-                    <ui:Label text="TAMAÑO (m)" class="field-label"/>
-                    <ui:Slider name="boxsize-slider" low-value="0.1" high-value="3" value="0.5" class="param-slider"/>
-                    <ui:FloatField name="boxsize-field" value="0.5" class="param-field"/>
+                <ui:VisualElement class="section">
+                    <ui:Button name="tab-batch" class="section-header">
+                        <ui:VisualElement class="arrow" picking-mode="Ignore"/>
+                        <ui:Label text="Lote" class="section-title" picking-mode="Ignore"/>
+                        <ui:Label name="sum-batch" class="section-summary" picking-mode="Ignore"/>
+                    </ui:Button>
+                    <ui:VisualElement name="panel-batch" class="section-body locks-in-batch">
+                        <ui:VisualElement class="minis">
+                            <ui:Label text="Ángulo" class="minis-title"/>
+                            <ui:VisualElement class="mini">
+                                <ui:Label text="Mín" class="mini-caption"/>
+                                <ui:VisualElement class="box"><ui:TextField name="batch-angle-min-field"/></ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement class="mini">
+                                <ui:Label text="Máx" class="mini-caption"/>
+                                <ui:VisualElement class="box"><ui:TextField name="batch-angle-max-field"/></ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement class="mini">
+                                <ui:Label text="Paso" class="mini-caption"/>
+                                <ui:VisualElement class="box"><ui:TextField name="batch-angle-step-field"/></ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement class="minis">
+                            <ui:Label text="Velocidad" class="minis-title"/>
+                            <ui:VisualElement class="mini">
+                                <ui:Label text="Mín" class="mini-caption"/>
+                                <ui:VisualElement class="box"><ui:TextField name="batch-vel-min-field"/></ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement class="mini">
+                                <ui:Label text="Máx" class="mini-caption"/>
+                                <ui:VisualElement class="box"><ui:TextField name="batch-vel-max-field"/></ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement class="mini">
+                                <ui:Label text="Paso" class="mini-caption"/>
+                                <ui:VisualElement class="box"><ui:TextField name="batch-vel-step-field"/></ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                        <ui:VisualElement class="section-foot">
+                            <ui:Label name="lbl-batch-status" class="note"/>
+                            <ui:Button name="btn-batch-run" text="Ejecutar" class="button"/>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                 </ui:VisualElement>
-
-                <ui:VisualElement class="field-row">
-                    <ui:Label text="MASA (kg)" class="field-label"/>
-                    <ui:Slider name="boxmass-slider" low-value="0.1" high-value="50" value="1.5" class="param-slider"/>
-                    <ui:FloatField name="boxmass-field" value="1.5" class="param-field"/>
+                <ui:VisualElement class="section">
+                    <ui:Button name="tab-cloud" class="section-header">
+                        <ui:VisualElement class="arrow" picking-mode="Ignore"/>
+                        <ui:Label text="Nube" class="section-title" picking-mode="Ignore"/>
+                        <ui:Label name="sum-cloud" class="section-summary" picking-mode="Ignore"/>
+                    </ui:Button>
+                    <ui:VisualElement name="panel-cloud" class="section-body locks-in-batch">
+                        <ui:Label name="lbl-cloud-status" class="note"/>
+                        <ui:VisualElement class="section-foot">
+                            <ui:Button name="btn-cloud-save" text="Guardar" class="button is-first"/>
+                            <ui:Button name="btn-cloud-load" text="Cargar" class="button"/>
+                            <ui:Button name="btn-history" text="Historial" class="button"/>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                 </ui:VisualElement>
-
-                <ui:VisualElement class="field-row">
-                    <ui:Label text="DISTANCIA (m)" class="field-label"/>
-                    <ui:Slider name="boxdist-slider" low-value="5" high-value="150" value="35" class="param-slider"/>
-                    <ui:FloatField name="boxdist-field" value="35" class="param-field"/>
-                </ui:VisualElement>
-            </ui:VisualElement>
-
-            <ui:Label text="> DATOS: ÚLTIMO DISPARO" class="panel-heading" style="margin-top: 5px;"/>
-            <ui:VisualElement class="panel-content results-container">
-                <ui:Label name="lbl-status"     text="EN ESPERA" class="result-label" style="color: #00ff44; -unity-font-style: bold; margin-bottom: 5px; white-space: normal;"/>
-                <ui:Label name="lbl-range"      text="RANGO: —" class="result-label"/>
-                <ui:Label name="lbl-maxheight"  text="ALT. MÁX: —" class="result-label"/>
-                <ui:Label name="lbl-flighttime" text="T. VUELO: —" class="result-label"/>
-            </ui:VisualElement>
-
-            <ui:Label text="> NUBE: PERSISTENCIA" class="panel-heading" style="margin-top: 5px;"/>
-            <ui:VisualElement class="panel-content">
-                <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 6px;">
-                    <ui:Button name="btn-cloud-save" text="☁ GUARDAR CONFIG" class="btn-cloud"/>
-                    <ui:Button name="btn-cloud-load" text="☁ CARGAR CONFIG"  class="btn-cloud"/>
-                </ui:VisualElement>
-                <ui:Button name="btn-cloud-history" text="☁ VER HISTORIAL" class="btn-cloud" style="margin-bottom: 6px;"/>
-                <ui:Label name="lbl-cloud-status" text="Sin conexión a nube" class="cloud-status-label"/>
-            </ui:VisualElement>
-        </ui:VisualElement>
-
-        <!-- HISTORIAL PANEL (Centro) -->
-        <ui:VisualElement name="history-panel" class="hud-panel" style="display: none; position: absolute; top: 15%; left: 25%; width: 50%; height: 70%; background-color: rgba(0, 15, 5, 0.95); border-color: #00ff41; border-width: 1px; padding: 10px;">
-            <ui:Label text="☁ HISTORIAL DE DISPAROS (UGS)" class="panel-heading"/>
-            <ui:ScrollView name="history-scroll" style="flex-grow: 1; margin: 10px 0; border-color: #004008; border-width: 1px; padding: 5px;">
-                <ui:Label name="history-content" text="Cargando..." style="color: #00ff41; font-size: 12px; white-space: normal;"/>
             </ui:ScrollView>
-            <ui:Button name="btn-close-history" text="CERRAR" class="btn-secondary" style="align-self: center; width: 100px;"/>
         </ui:VisualElement>
 
-        <!-- BOTTOM PANEL (ACCIONES Y PRUEBAS EN LOTE) -->
-        <ui:VisualElement class="hud-panel hud-bottom">
-            <ui:VisualElement class="hud-bottom-inner">
-                
-                <ui:VisualElement class="actions-group">
-                    <ui:Button name="btn-fire"   text="[ DISPARAR ]"   class="btn-fire"/>
-                    <ui:Button name="btn-pause"  text="PAUSAR"         class="btn-secondary"/>
-                    <ui:Button name="btn-step"   text="PASO"           class="btn-secondary"/>
-                    <ui:Button name="btn-reset"  text="REINICIAR"      class="btn-secondary"/>
-                    <ui:Button name="btn-export" text="EXPORTAR LOG"   class="btn-secondary"/>
+        <!-- Franja inferior: perfil del tiro, previsto o resultado -->
+        <ui:VisualElement name="strip" class="strip">
+            <ui:VisualElement class="chart">
+                <ui:VisualElement class="verdict">
+                    <ui:Label name="result-title" class="verdict-title"/>
+                    <ui:Label name="result-detail" class="verdict-detail"/>
+                    <ui:Label name="result-previous" class="verdict-previous"/>
                 </ui:VisualElement>
-
-                <ui:VisualElement class="batch-group">
-                    <ui:Label text="PRUEBA EN LOTE //" class="batch-title"/>
-                    
-                    <ui:VisualElement class="batch-fields-container">
-                        <ui:VisualElement class="batch-field-group">
-                            <ui:Label text="ÁNGULO"/>
-                            <ui:Label text="Mín" class="batch-sub-label"/>
-                            <ui:FloatField name="batch-angle-min" value="10" class="batch-field"/>
-                            <ui:Label text="Máx" class="batch-sub-label"/>
-                            <ui:FloatField name="batch-angle-max" value="80" class="batch-field"/>
-                            <ui:Label text="Paso" class="batch-sub-label"/>
-                            <ui:FloatField name="batch-angle-step" value="10" class="batch-field"/>
-                        </ui:VisualElement>
-
-                        <ui:VisualElement class="batch-field-group">
-                            <ui:Label text="VELOCIDAD"/>
-                            <ui:Label text="Mín" class="batch-sub-label"/>
-                            <ui:FloatField name="batch-vel-min" value="100" class="batch-field"/>
-                            <ui:Label text="Máx" class="batch-sub-label"/>
-                            <ui:FloatField name="batch-vel-max" value="100" class="batch-field"/>
-                            <ui:Label text="Paso" class="batch-sub-label"/>
-                            <ui:FloatField name="batch-vel-step" value="1" class="batch-field"/>
-                        </ui:VisualElement>
+                <bs:ShotProfile name="shot-profile" class="profile"/>
+                <ui:VisualElement class="legend" picking-mode="Ignore">
+                    <ui:VisualElement class="legend-item">
+                        <ui:VisualElement name="legend-current-swatch" class="swatch"/>
+                        <ui:Label name="legend-current"/>
                     </ui:VisualElement>
-
-                    <ui:VisualElement style="flex-direction: row; align-items: center; justify-content: flex-end;">
-                        <ui:Label name="lbl-batch-status" text="" class="batch-status-label"/>
-                        <ui:Button name="btn-batch-run" text="EJECUTAR LOTE" class="btn-batch"/>
+                    <ui:VisualElement class="legend-item">
+                        <ui:VisualElement class="swatch is-previous"/>
+                        <ui:Label name="legend-previous"/>
                     </ui:VisualElement>
                 </ui:VisualElement>
-
             </ui:VisualElement>
+            <ui:VisualElement name="forecast" class="forecast">
+                <ui:Label name="forecast-height-caption" class="forecast-caption"/>
+                <ui:Label name="forecast-height" class="forecast-value"/>
+                <ui:Label name="forecast-time-caption" class="forecast-caption"/>
+                <ui:Label name="forecast-time" class="forecast-value"/>
+                <ui:Label name="forecast-end-caption" class="forecast-caption"/>
+                <ui:Label name="forecast-end" class="forecast-value"/>
+            </ui:VisualElement>
+            <ui:VisualElement name="result-table" class="result-table"/>
         </ui:VisualElement>
 
-        <!-- PIP CAMERA (esquina inferior derecha, sobre el panel de acciones) -->
-        <ui:VisualElement name="pip-panel" class="hud-panel pip-panel" style="display: none;">
-            <ui:Label text="► CAM: BALA EN VUELO" class="pip-header"/>
-            <ui:VisualElement class="pip-scanlines">
-                <ui:Image name="pip-image" class="pip-image"/>
-            </ui:VisualElement>
-            <ui:Label name="pip-info" text="" class="pip-info-label"/>
+        <!-- Vuelo: lecturas arriba y cámara de la bala -->
+        <ui:VisualElement class="flight-bar">
+            <ui:Label text="t" class="reading-caption"/>
+            <ui:Label name="flight-time" class="reading"/>
+            <ui:Label text="Distancia" class="reading-caption"/>
+            <ui:Label name="flight-distance" class="reading"/>
+            <ui:Label text="Altura" class="reading-caption"/>
+            <ui:Label name="flight-height" class="reading"/>
+            <ui:Label text="Velocidad" class="reading-caption"/>
+            <ui:Label name="flight-speed" class="reading"/>
+            <ui:Label name="lbl-status" class="flight-status"/>
+            <ui:Button name="btn-pause" text="Pausar" class="button is-primary" tooltip="P"/>
+            <ui:Button name="btn-step" text="Paso" class="button"/>
+            <ui:Button name="btn-flight-reset" text="Reiniciar" class="button" tooltip="R"/>
+        </ui:VisualElement>
+        <ui:VisualElement class="pip">
+            <ui:Image name="pip-image" class="pip-image"/>
+            <ui:Label text="Cámara de la bala" class="pip-caption"/>
         </ui:VisualElement>
 
+        <ui:Label name="toast" class="toast" picking-mode="Ignore"/>
+
+        <!-- Ventanas -->
+        <ui:VisualElement name="history-window" class="overlay">
+            <ui:VisualElement class="window">
+                <ui:VisualElement class="window-bar">
+                    <ui:Label text="Historial" class="title"/>
+                    <ui:Button name="btn-history-session" text="Esta sesión" class="button"/>
+                    <ui:Button name="btn-history-cloud" text="Nube" class="button"/>
+                    <ui:Button name="btn-history-close" text="Cerrar" class="button"/>
+                </ui:VisualElement>
+                <ui:VisualElement class="table-row is-header"><ui:Label text="N.º" class="table-cell"/><ui:Label text="Ángulo" class="table-cell"/><ui:Label text="Velocidad" class="table-cell"/><ui:Label text="Masa" class="table-cell"/><ui:Label text="Distancia" class="table-cell"/><ui:Label text="Resultado" class="table-cell"/><ui:Label text="Cajas" class="table-cell"/></ui:VisualElement>
+                <ui:Label name="history-message" class="window-message"/>
+                <ui:ScrollView name="history-rows" class="window-body"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="challenge-window" class="overlay">
+            <ui:VisualElement class="window">
+                <ui:VisualElement class="window-bar">
+                    <ui:Label text="Desafíos" class="title"/>
+                    <ui:Button name="btn-challenges-close" text="Cerrar" class="button"/>
+                </ui:VisualElement>
+                <ui:ScrollView name="challenge-list" class="window-body"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

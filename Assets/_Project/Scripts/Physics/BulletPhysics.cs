@@ -72,6 +72,17 @@ namespace BallisticSimulator.Physics
         }
 
         /// <summary>
+        /// Tiempo hasta tocar el suelo cuando la boca del cañón está a <paramref name="height"/> metros
+        /// por encima de él. Con altura 0 coincide con <see cref="TotalFlightTime"/>.
+        /// </summary>
+        public static float FlightTimeToGround(float angleDeg, float v0, float gravity, float height)
+        {
+            if (gravity <= 0f) return 0f;
+            float vy = v0 * Mathf.Sin(angleDeg * Mathf.Deg2Rad);
+            return (vy + Mathf.Sqrt(vy * vy + 2f * gravity * Mathf.Max(0f, height))) / gravity;
+        }
+
+        /// <summary>
         /// Alcance horizontal máximo (metros) cuando la bala regresa a la altura de origen.
         /// </summary>
         public static float MaxRange(float angleDeg, float v0, float gravity)
@@ -120,7 +131,7 @@ namespace BallisticSimulator.Physics
             Vector3 origin, float angleDeg, float v0, float gravity,
             float groundY = 0f, int steps = 120)
         {
-            float totalTime = TotalFlightTime(angleDeg, v0, gravity);
+            float totalTime = FlightTimeToGround(angleDeg, v0, gravity, origin.y - groundY);
 
             // Si el ángulo es 0 o la gravedad es 0, trazar línea recta corta
             if (totalTime <= 0f)

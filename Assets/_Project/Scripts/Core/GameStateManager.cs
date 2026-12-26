@@ -18,7 +18,8 @@ namespace BallisticSimulator.Core
             Setup,        // Configurando parámetros, preview activo
             Firing,       // Bala en vuelo (tiempo corre)
             Paused,       // Simulación pausada (bala congelada, cámara libre)
-            BatchRunning  // Batch test en progreso
+            BatchRunning, // Batch test en progreso
+            Finished      // Disparo terminado: resultado a la vista, escena sin resetear
         }
 
         private SimState _currentState = SimState.Setup;
@@ -51,5 +52,6 @@ namespace BallisticSimulator.Core
         public bool IsFiring   => _currentState == SimState.Firing;
         public bool IsPaused   => _currentState == SimState.Paused;
         public bool IsBatch    => _currentState == SimState.BatchRunning;
+        public bool IsFinished => _currentState == SimState.Finished;
     }
 }

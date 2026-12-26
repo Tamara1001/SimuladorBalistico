@@ -64,6 +64,7 @@ namespace BallisticSimulator.Camera
         private void ActivateFreeCamera()
         {
             if (_freeCamera == null || _setupCamera == null) return;
+            if (_freeCamera.gameObject.activeSelf) return; // al reanudar, respetar donde quedó la cámara
 
             // Teleportar la cámara libre a la posición actual de la cámara de setup
             // ANTES de activarla, para que OnEnable sincronice desde ahí
