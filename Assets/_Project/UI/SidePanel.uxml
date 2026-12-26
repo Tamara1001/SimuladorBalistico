@@ -6,33 +6,34 @@
         <ui:VisualElement name="column" class="column">
             <ui:VisualElement class="title-bar">
                 <ui:Label text="Simulador balístico" class="title"/>
-                <ui:Button name="btn-challenges" class="link-button"/>
+                <ui:Button name="btn-music" class="icon-button" tooltip="Música (M)"><bs:UiIcon kind="music" class="icon" picking-mode="Ignore"/></ui:Button>
+                <ui:Button name="btn-sound" class="icon-button" tooltip="Sonidos"><bs:UiIcon kind="sound" class="icon" picking-mode="Ignore"/></ui:Button>
             </ui:VisualElement>
             <ui:VisualElement class="locks-in-batch fixed">
-            <ui:VisualElement class="magnitude">
-                <ui:VisualElement class="magnitude-head">
-                    <ui:Label text="Ángulo" class="bold"/>
-                    <ui:VisualElement class="stepper">
-                        <ui:RepeatButton name="angle-minus" text="-" tooltip="Bajar"/>
-                        <ui:TextField name="angle-field"/>
-                        <ui:Label text="°" class="unit"/>
-                        <ui:RepeatButton name="angle-plus" text="+" tooltip="Subir"/>
+                <ui:VisualElement class="magnitude">
+                    <ui:VisualElement class="magnitude-head">
+                        <ui:Label text="Ángulo" class="bold"/>
+                        <ui:VisualElement class="stepper">
+                            <ui:RepeatButton name="angle-minus" text="-" tooltip="Bajar"/>
+                            <ui:TextField name="angle-field"/>
+                            <ui:Label text="°" class="unit"/>
+                            <ui:RepeatButton name="angle-plus" text="+" tooltip="Subir"/>
+                        </ui:VisualElement>
                     </ui:VisualElement>
+                    <bs:ScaleSlider name="angle-slider" marks="0,30,60,90" minor-step="5" drag-step="1" class="ruler"/>
                 </ui:VisualElement>
-                <bs:ScaleSlider name="angle-slider" marks="0,30,60,90" minor-step="5" drag-step="1" class="ruler"/>
-            </ui:VisualElement>
-            <ui:VisualElement class="magnitude">
-                <ui:VisualElement class="magnitude-head">
-                    <ui:Label text="Velocidad" class="bold"/>
-                    <ui:VisualElement class="stepper">
-                        <ui:RepeatButton name="velocity-minus" text="-" tooltip="Bajar"/>
-                        <ui:TextField name="velocity-field"/>
-                        <ui:Label text="m/s" class="unit"/>
-                        <ui:RepeatButton name="velocity-plus" text="+" tooltip="Subir"/>
+                <ui:VisualElement class="magnitude">
+                    <ui:VisualElement class="magnitude-head">
+                        <ui:Label text="Velocidad" class="bold"/>
+                        <ui:VisualElement class="stepper">
+                            <ui:RepeatButton name="velocity-minus" text="-" tooltip="Bajar"/>
+                            <ui:TextField name="velocity-field"/>
+                            <ui:Label text="m/s" class="unit"/>
+                            <ui:RepeatButton name="velocity-plus" text="+" tooltip="Subir"/>
+                        </ui:VisualElement>
                     </ui:VisualElement>
+                    <bs:ScaleSlider name="velocity-slider" marks="10,50,100,500" logarithmic="true" drag-step="1" class="ruler"/>
                 </ui:VisualElement>
-                <bs:ScaleSlider name="velocity-slider" marks="10,50,100,500" logarithmic="true" drag-step="1" class="ruler"/>
-            </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement class="actions">
                 <ui:Button name="btn-fire" text="Disparar" class="fire locks-in-batch" tooltip="Espacio"/>
@@ -50,31 +51,25 @@
                     </ui:Button>
                     <ui:VisualElement name="panel-ammo" class="section-body locks-in-batch">
                         <ui:VisualElement class="row">
-                            <ui:Label text="Preajuste" class="caption"/>
+                            <ui:Label text="Tipo" class="caption"/>
                             <ui:DropdownField name="preset-dropdown" class="preset"/>
                         </ui:VisualElement>
                         <ui:VisualElement class="row">
                             <ui:Label text="Masa" class="caption"/>
                             <bs:ScaleSlider name="mass-slider" logarithmic="true" class="row-slider"/>
-                            <ui:VisualElement class="box">
-                                <ui:TextField name="mass-field"/>
-                                <ui:Label text="g" class="unit"/>
-                            </ui:VisualElement>
+                            <ui:VisualElement class="box"><ui:TextField name="mass-field"/><ui:Label text="g" class="unit"/></ui:VisualElement>
                         </ui:VisualElement>
                         <ui:VisualElement class="row">
                             <ui:Label text="Radio" class="caption"/>
                             <bs:ScaleSlider name="radius-slider" logarithmic="true" class="row-slider"/>
-                            <ui:VisualElement class="box">
-                                <ui:TextField name="radius-field"/>
-                                <ui:Label text="mm" class="unit"/>
-                            </ui:VisualElement>
+                            <ui:VisualElement class="box"><ui:TextField name="radius-field"/><ui:Label text="mm" class="unit"/></ui:VisualElement>
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement class="section">
                     <ui:Button name="tab-wall" class="section-header">
                         <ui:VisualElement class="arrow" picking-mode="Ignore"/>
-                        <ui:Label text="Blanco" class="section-title" picking-mode="Ignore"/>
+                        <ui:Label text="Cajas" class="section-title" picking-mode="Ignore"/>
                         <ui:Label name="sum-wall" class="section-summary" picking-mode="Ignore"/>
                     </ui:Button>
                     <ui:VisualElement name="panel-wall" class="section-body locks-in-batch">
@@ -95,26 +90,17 @@
                         <ui:VisualElement class="row">
                             <ui:Label text="Tamaño" class="caption"/>
                             <bs:ScaleSlider name="boxsize-slider" logarithmic="true" class="row-slider"/>
-                            <ui:VisualElement class="box">
-                                <ui:TextField name="boxsize-field"/>
-                                <ui:Label text="m" class="unit"/>
-                            </ui:VisualElement>
+                            <ui:VisualElement class="box"><ui:TextField name="boxsize-field"/><ui:Label text="m" class="unit"/></ui:VisualElement>
                         </ui:VisualElement>
                         <ui:VisualElement class="row">
                             <ui:Label text="Masa" class="caption"/>
                             <bs:ScaleSlider name="boxmass-slider" logarithmic="true" class="row-slider"/>
-                            <ui:VisualElement class="box">
-                                <ui:TextField name="boxmass-field"/>
-                                <ui:Label text="kg" class="unit"/>
-                            </ui:VisualElement>
+                            <ui:VisualElement class="box"><ui:TextField name="boxmass-field"/><ui:Label text="kg" class="unit"/></ui:VisualElement>
                         </ui:VisualElement>
                         <ui:VisualElement class="row">
                             <ui:Label text="Distancia" class="caption"/>
                             <bs:ScaleSlider name="boxdist-slider" drag-step="1" class="row-slider"/>
-                            <ui:VisualElement class="box">
-                                <ui:TextField name="boxdist-field"/>
-                                <ui:Label text="m" class="unit"/>
-                            </ui:VisualElement>
+                            <ui:VisualElement class="box"><ui:TextField name="boxdist-field"/><ui:Label text="m" class="unit"/></ui:VisualElement>
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
@@ -128,22 +114,15 @@
                         <ui:VisualElement class="row">
                             <ui:Label text="Gravedad" class="caption"/>
                             <bs:ScaleSlider name="gravity-slider" drag-step="0.1" class="row-slider"/>
-                            <ui:VisualElement class="box">
-                                <ui:TextField name="gravity-field"/>
-                                <ui:Label text="m/s²" class="unit"/>
-                            </ui:VisualElement>
+                            <ui:VisualElement class="box"><ui:TextField name="gravity-field"/><ui:Label text="m/s²" class="unit"/></ui:VisualElement>
                         </ui:VisualElement>
                         <ui:VisualElement class="row">
                             <ui:Label text="Tiempo" class="caption"/>
                             <bs:ScaleSlider name="timescale-slider" drag-step="0.1" class="row-slider"/>
-                            <ui:VisualElement class="box">
-                                <ui:TextField name="timescale-field"/>
-                                <ui:Label text="×" class="unit"/>
-                            </ui:VisualElement>
+                            <ui:VisualElement class="box"><ui:TextField name="timescale-field"/><ui:Label text="×" class="unit"/></ui:VisualElement>
                         </ui:VisualElement>
                         <ui:VisualElement class="row">
-                            <ui:Toggle name="toggle-slowmo" text="Impacto lento"/>
-                            <ui:Toggle name="toggle-sound" text="Sonido"/>
+                            <ui:Toggle name="toggle-slowmo" text="Impacto en cámara lenta"/>
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
@@ -153,34 +132,29 @@
                         <ui:Label text="Lote" class="section-title" picking-mode="Ignore"/>
                         <ui:Label name="sum-batch" class="section-summary" picking-mode="Ignore"/>
                     </ui:Button>
-                    <ui:VisualElement name="panel-batch" class="section-body locks-in-batch">
-                        <ui:VisualElement class="minis">
-                            <ui:Label text="Ángulo" class="minis-title"/>
-                            <ui:VisualElement class="mini">
-                                <ui:Label text="Mín" class="mini-caption"/>
+                    <ui:VisualElement name="panel-batch" class="section-body">
+                        <ui:VisualElement class="locks-in-batch">
+                            <ui:VisualElement class="chips">
+                                <ui:Button name="batch-by-angle" text="Ángulo" class="chip is-first"/>
+                                <ui:Button name="batch-by-velocity" text="Velocidad" class="chip"/>
+                                <ui:Button name="batch-by-both" text="Los dos" class="chip"/>
+                            </ui:VisualElement>
+                            <ui:VisualElement name="sweep-angle" class="sweep">
+                                <ui:Label text="Ángulo" class="caption"/>
+                                <ui:Label text="de" class="sweep-word"/>
                                 <ui:VisualElement class="box"><ui:TextField name="batch-angle-min-field"/></ui:VisualElement>
-                            </ui:VisualElement>
-                            <ui:VisualElement class="mini">
-                                <ui:Label text="Máx" class="mini-caption"/>
+                                <ui:Label text="a" class="sweep-word"/>
                                 <ui:VisualElement class="box"><ui:TextField name="batch-angle-max-field"/></ui:VisualElement>
-                            </ui:VisualElement>
-                            <ui:VisualElement class="mini">
-                                <ui:Label text="Paso" class="mini-caption"/>
+                                <ui:Label text="cada" class="sweep-word"/>
                                 <ui:VisualElement class="box"><ui:TextField name="batch-angle-step-field"/></ui:VisualElement>
                             </ui:VisualElement>
-                        </ui:VisualElement>
-                        <ui:VisualElement class="minis">
-                            <ui:Label text="Velocidad" class="minis-title"/>
-                            <ui:VisualElement class="mini">
-                                <ui:Label text="Mín" class="mini-caption"/>
+                            <ui:VisualElement name="sweep-vel" class="sweep">
+                                <ui:Label text="Velocidad" class="caption"/>
+                                <ui:Label text="de" class="sweep-word"/>
                                 <ui:VisualElement class="box"><ui:TextField name="batch-vel-min-field"/></ui:VisualElement>
-                            </ui:VisualElement>
-                            <ui:VisualElement class="mini">
-                                <ui:Label text="Máx" class="mini-caption"/>
+                                <ui:Label text="a" class="sweep-word"/>
                                 <ui:VisualElement class="box"><ui:TextField name="batch-vel-max-field"/></ui:VisualElement>
-                            </ui:VisualElement>
-                            <ui:VisualElement class="mini">
-                                <ui:Label text="Paso" class="mini-caption"/>
+                                <ui:Label text="cada" class="sweep-word"/>
                                 <ui:VisualElement class="box"><ui:TextField name="batch-vel-step-field"/></ui:VisualElement>
                             </ui:VisualElement>
                         </ui:VisualElement>
@@ -188,7 +162,19 @@
                             <ui:Label name="lbl-batch-status" class="note"/>
                             <ui:Button name="btn-batch-run" text="Ejecutar" class="button"/>
                         </ui:VisualElement>
+                        <bs:BatchMap name="batch-map" class="batch-map"/>
+                        <ui:VisualElement name="batch-foot" class="section-foot">
+                            <ui:Label name="lbl-batch-hint" class="note"/>
+                            <ui:Button name="btn-batch-best" text="Usar el mejor" class="button"/>
+                        </ui:VisualElement>
                     </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="section">
+                    <ui:Button name="btn-challenges" class="section-link">
+                        <ui:VisualElement class="arrow" picking-mode="Ignore"/>
+                        <ui:Label text="Desafíos" class="section-title" picking-mode="Ignore"/>
+                        <ui:Label name="sum-challenges" class="section-summary" picking-mode="Ignore"/>
+                    </ui:Button>
                 </ui:VisualElement>
                 <ui:VisualElement class="section">
                     <ui:Button name="tab-cloud" class="section-header">
@@ -208,16 +194,12 @@
             </ui:ScrollView>
         </ui:VisualElement>
 
-        <!-- Franja inferior: perfil del tiro, previsto o resultado -->
+        <!-- Franja inferior: perfil del tiro, previsto o resultado. Se puede plegar -->
         <ui:VisualElement name="strip" class="strip">
-            <ui:VisualElement class="chart">
-                <ui:VisualElement class="verdict">
-                    <ui:Label name="result-title" class="verdict-title"/>
-                    <ui:Label name="result-detail" class="verdict-detail"/>
-                    <ui:Label name="result-previous" class="verdict-previous"/>
-                </ui:VisualElement>
-                <bs:ShotProfile name="shot-profile" class="profile"/>
-                <ui:VisualElement class="legend" picking-mode="Ignore">
+            <ui:VisualElement class="strip-bar">
+                <ui:Label name="result-title" class="strip-title"/>
+                <ui:Label name="result-detail" class="strip-detail"/>
+                <ui:VisualElement class="legend">
                     <ui:VisualElement class="legend-item">
                         <ui:VisualElement name="legend-current-swatch" class="swatch"/>
                         <ui:Label name="legend-current"/>
@@ -227,16 +209,30 @@
                         <ui:Label name="legend-previous"/>
                     </ui:VisualElement>
                 </ui:VisualElement>
+                <ui:Button name="btn-strip" class="icon-button" tooltip="Plegar o desplegar"><bs:UiIcon kind="chevron" class="icon" picking-mode="Ignore"/></ui:Button>
             </ui:VisualElement>
-            <ui:VisualElement name="forecast" class="forecast">
-                <ui:Label name="forecast-height-caption" class="forecast-caption"/>
-                <ui:Label name="forecast-height" class="forecast-value"/>
-                <ui:Label name="forecast-time-caption" class="forecast-caption"/>
-                <ui:Label name="forecast-time" class="forecast-value"/>
-                <ui:Label name="forecast-end-caption" class="forecast-caption"/>
-                <ui:Label name="forecast-end" class="forecast-value"/>
+            <ui:VisualElement class="strip-body">
+                <bs:ShotProfile name="shot-profile" class="profile"/>
+                <ui:VisualElement name="forecast" class="forecast">
+                    <ui:VisualElement class="forecast-item">
+                        <ui:Label name="forecast-height-caption" class="forecast-caption"/>
+                        <ui:Label name="forecast-height" class="forecast-value"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="forecast-item">
+                        <ui:Label name="forecast-time-caption" class="forecast-caption"/>
+                        <ui:Label name="forecast-time" class="forecast-value"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="forecast-item">
+                        <ui:Label name="forecast-end-caption" class="forecast-caption"/>
+                        <ui:Label name="forecast-end" class="forecast-value"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="forecast-item">
+                        <ui:Label name="forecast-blow-caption" class="forecast-caption"/>
+                        <ui:Label name="forecast-blow" class="forecast-value"/>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="result-table" class="result-table"/>
             </ui:VisualElement>
-            <ui:VisualElement name="result-table" class="result-table"/>
         </ui:VisualElement>
 
         <!-- Vuelo: lecturas arriba y cámara de la bala -->
@@ -259,6 +255,14 @@
             <ui:Label text="Cámara de la bala" class="pip-caption"/>
         </ui:VisualElement>
 
+        <!-- Tamaño del proyectil, al cambiarlo -->
+        <ui:VisualElement name="bullet-card" class="bullet-card" picking-mode="Ignore">
+            <bs:BulletViewer name="bullet-viewer" class="bullet-viewer" picking-mode="Ignore"/>
+            <ui:Label name="bullet-size" class="bullet-size" picking-mode="Ignore"/>
+            <ui:Label name="bullet-reference" class="bullet-reference" picking-mode="Ignore"/>
+        </ui:VisualElement>
+
+        <ui:Label name="camera-hint" class="camera-hint" text="Arrastrá la escena para mirar · WASD para moverte · rueda para acercarte" picking-mode="Ignore"/>
         <ui:Label name="toast" class="toast" picking-mode="Ignore"/>
 
         <!-- Ventanas -->

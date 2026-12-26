@@ -12,10 +12,12 @@ namespace BallisticSimulator.UI
     [UxmlElement]
     public partial class ScaleSlider : VisualElement
     {
-        private const float RulerY = 34f;
+        private const float RulerY = 23f;
 
         private static readonly Color Ink   = new Color32(0x12, 0x26, 0x3F, 0xFF);
         private static readonly Color Thumb = new Color32(0x18, 0x49, 0xD6, 0xFF);
+
+        private static readonly Color Track = new Color32(0x7E, 0x90, 0xA3, 0xFF);
 
         [UxmlAttribute] public bool logarithmic { get; set; }
 
@@ -111,31 +113,30 @@ namespace BallisticSimulator.UI
             bool      ruler = _marks.Length > 0;
             float     y     = ruler ? RulerY : contentRect.height * 0.5f;
 
-            p.strokeColor = Ink;
+            p.strokeColor = ruler ? Ink : Track;
             Line(p, 3f, 0f, y, width, y);
+            if (ruler)
+            {
+                DrawMinorMarks(p, width);
+                foreach (float mark in _marks) Tick(p, mark, width, 13f, 3f);
+            }
+
+            // El tramo recorrido, en azul: se lee cuánto falta sin mirar el número.
+            p.strokeColor = Thumb;
+            Line(p, 5f, 0f, y, x, y);
 
             p.fillColor = Thumb;
             p.BeginPath();
             if (ruler)
             {
-                DrawMinorMarks(p, width);
-                foreach (float mark in _marks) Tick(p, mark, width, 18f, 3f);
-
-                p.BeginPath();
-                p.MoveTo(new Vector2(x, y));
-                p.LineTo(new Vector2(x - 13f, y - 20f));
-                p.LineTo(new Vector2(x - 13f, y - 36f));
-                p.LineTo(new Vector2(x + 13f, y - 36f));
-                p.LineTo(new Vector2(x + 13f, y - 20f));
+                p.MoveTo(new Vector2(x, y + 1f));
+                p.LineTo(new Vector2(x - 11f, y - 11f));
+                p.LineTo(new Vector2(x - 11f, y - 23f));
+                p.LineTo(new Vector2(x + 11f, y - 23f));
+                p.LineTo(new Vector2(x + 11f, y - 11f));
+                p.ClosePath();
             }
-            else
-            {
-                p.MoveTo(new Vector2(x - 7f, y - 15f));
-                p.LineTo(new Vector2(x + 7f, y - 15f));
-                p.LineTo(new Vector2(x + 7f, y + 15f));
-                p.LineTo(new Vector2(x - 7f, y + 15f));
-            }
-            p.ClosePath();
+            else p.Arc(new Vector2(x, y), 9f, 0f, 360f);
             p.Fill();
         }
 
@@ -145,11 +146,11 @@ namespace BallisticSimulator.UI
             {
                 for (float decade = Mathf.Pow(10f, Mathf.Floor(Mathf.Log10(_min))); decade < _max; decade *= 10f)
                     for (int i = 1; i < 10; i++)
-                        if (decade * i >= _min && decade * i <= _max) Tick(p, decade * i, width, 10f, 2f);
+                        if (decade * i >= _min && decade * i <= _max) Tick(p, decade * i, width, 7f, 2f);
             }
             else if (minorStep > 0f)
             {
-                for (float v = _min; v <= _max; v += minorStep) Tick(p, v, width, 10f, 2f);
+                for (float v = _min; v <= _max; v += minorStep) Tick(p, v, width, 7f, 2f);
             }
         }
 

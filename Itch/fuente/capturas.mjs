@@ -20,38 +20,39 @@ async function set(x, y, value) {
   for (const c of String(value)) await page.keyboard.press(c);
   await page.keyboard.press('Enter'); await wait(250);
 }
-const fire = () => page.mouse.click(165, 293);
+const angulo = v => set(195, 61, v), velocidad = v => set(180, 137, v);
+const fire = () => page.mouse.click(138, 221);
 
 await page.goto(url);
 await wait(11000);
-await page.mouse.move(700, 700);
+await page.mouse.move(700, 330);
 await shot('1-preparar-el-tiro');
 
-await page.mouse.click(205, 429); await wait(700);
-await shot('prueba-menu');
-await page.keyboard.press('Escape'); await wait(400);
-
-await set(240, 76, 30); await set(212, 178, 18);
+await angulo(30); await velocidad(18);
 await fire(); await wait(800);
 await shot('2-en-vuelo');
 await wait(8500);
-await set(240, 76, 25); await set(212, 178, 40); await set(240, 76, 8);
-await fire(); await wait(1150);
-await shot('prueba-impacto');
-await wait(8500);
+await angulo(8); await velocidad(40);
+await fire(); await wait(8500);
 await shot('3-comparar-tiros');
 
 const download = page.waitForEvent('download', { timeout: 5000 });
-await page.mouse.click(241, 348);
+await page.mouse.click(203, 263);
 try { console.log(readFileSync(await (await download).path(), 'utf8').slice(0, 600)); } catch (e) { console.log('CSV:', e.message); }
-await wait(4500);
+await page.mouse.click(74, 263); await wait(4500);
 
-await page.mouse.click(260, 22); await wait(700);
-await shot('4-desafios');
-await page.keyboard.press('Escape'); await wait(500);
-await shot('prueba-escape');
+// Lote: varían el ángulo y la velocidad
+await page.mouse.click(100, 302); await wait(400); await page.mouse.click(100, 394); await wait(500);
+await page.mouse.click(221, 421); await wait(300);
+await page.mouse.click(226, 509); await wait(+(process.env.LOTE ?? 40000));
+await page.mouse.move(110, 575); await wait(300);
+await shot('4-lote');
 
-await set(240, 76, 85); await set(212, 178, 500);
-await shot('prueba-tiro-alto');
+// Cámara libre, hasta la laguna
+await page.mouse.click(1259, 537); await wait(500);
+await page.mouse.move(500, 300); await page.mouse.down(); await page.keyboard.down('w');
+await page.mouse.move(1090, 330, { steps: 60 }); await wait(900);
+await page.keyboard.up('w'); await page.mouse.up(); await wait(700);
+await shot('5-camara-libre');
 console.log('errores:', errors);
 await browser.close();

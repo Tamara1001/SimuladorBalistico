@@ -26,7 +26,7 @@ namespace BallisticSimulator.Data
         public int   BoxCount;
         public float BoxSizeM;          // m (lado del cubo)
         public float BoxMassKg;         // kg
-        public float BoxDistanceM;      // m desde el origen
+        public float BoxDistanceM;      // m desde el eje del cañón
         public int   GridRows;
         public int   GridColumns;
 
@@ -37,8 +37,9 @@ namespace BallisticSimulator.Data
         public float  ImpactZ;
         public float  FlightTimeSeconds;
         public float  MaxHeightM;
-        public float  RangeM;           // distancia horizontal total
+        public float  RangeM;           // distancia horizontal desde el eje del cañón
         public int    BoxesHit;
+        public int    BoxesDown;        // volcadas o fuera de su lugar
         public float  RelativeVelocity; // m/s
         public float  CollisionImpulse; // N*s
 
@@ -47,13 +48,13 @@ namespace BallisticSimulator.Data
             "ShotId;SessionId;Timestamp;PresetName;" +
             "AngleDeg;InitialVelocity_ms;BulletMass_g;BulletRadius_mm;Gravity_ms2;" +
             "BoxCount;BoxSize_m;BoxMass_kg;BoxDistance_m;GridRows;GridColumns;" +
-            "ImpactHit;ImpactX;ImpactY;ImpactZ;FlightTime_s;MaxHeight_m;Range_m;BoxesHit;RelativeVelocity_ms;CollisionImpulse_Ns";
+            "ImpactHit;ImpactX;ImpactY;ImpactZ;FlightTime_s;MaxHeight_m;Range_m;BoxesHit;RelativeVelocity_ms;CollisionImpulse_Ns;BoxesDown";
 
         /// <summary>Fila CSV</summary>
         public string ToCsvRow() =>
             $"{ShotId};{SessionId};{Timestamp};{PresetName};" +
             $"{AngleDegrees};{InitialVelocity};{BulletMassGrams};{BulletRadiusMm};{Gravity};" +
             $"{BoxCount};{BoxSizeM};{BoxMassKg};{BoxDistanceM};{GridRows};{GridColumns};" +
-            $"{ImpactHit};{ImpactX};{ImpactY};{ImpactZ};{FlightTimeSeconds};{MaxHeightM};{RangeM};{BoxesHit};{RelativeVelocity};{CollisionImpulse}";
+            $"{ImpactHit};{ImpactX};{ImpactY};{ImpactZ};{FlightTimeSeconds};{MaxHeightM};{RangeM};{BoxesHit};{RelativeVelocity};{CollisionImpulse};{BoxesDown}";
     }
 }

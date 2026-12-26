@@ -35,6 +35,19 @@ namespace BallisticSimulator.UI
             _field.isDelayed = true; // avisa al confirmar (Enter o perder el foco), no en cada tecla
             _field.RegisterValueChangedCallback(e => Change(Numbers.TryParse(e.newValue, out float v) ? v : _value));
 
+            // Enter confirma y suelta el campo. Una letra también lo suelta: es para mover la cámara, no un número.
+            _field.RegisterCallback<KeyDownEvent>(e =>
+            {
+                bool isLetter = char.IsLetter(e.character) && !e.ctrlKey && !e.commandKey;
+                if (isLetter)
+                {
+                    e.StopPropagation();
+                    _field.focusController.IgnoreEvent(e);
+                }
+                if (isLetter || e.keyCode is KeyCode.Return or KeyCode.KeypadEnter or KeyCode.Escape)
+                    _field.schedule.Execute(() => (_field.focusController?.focusedElement as VisualElement)?.Blur());
+            }, TrickleDown.TrickleDown);
+
             _slider = root.Q<ScaleSlider>($"{name}-slider");
             if (_slider != null)
             {

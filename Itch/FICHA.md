@@ -62,7 +62,7 @@ physics, educational, 3d, sandbox, destruction, science, cannon, low-poly, unity
 | Community | Comments |
 | Visibility | **Draft** hasta revisarla; después Public |
 
-**Generative AI disclosure.** itch.io pregunta si se usó IA generativa. En esta versión el código, los modelos y los textos se hicieron con ayuda de IA, así que lo correcto es contestar que sí. Los sonidos los genera el propio programa por código.
+**Generative AI disclosure.** itch.io pregunta si se usó IA generativa. En esta versión el código, los modelos y los textos se hicieron con ayuda de IA, así que lo correcto es contestar que sí. La música y los sonidos se generan por código con `Audio/sintetizar.py`.
 
 ## 6. Aspecto de la página (Edit theme)
 
@@ -93,6 +93,6 @@ physics, educational, 3d, sandbox, destruction, science, cannon, low-poly, unity
 | `isotipo.png`, `logo.svg` | 1024 × 1024 y vector | Solo el símbolo |
 | `favicon-32.png`, `favicon-180.png` | 32 y 180 | Ícono de la pestaña. itch.io no deja cambiar el suyo: va dentro de la versión web |
 | `capturas/` | 1920 × 1080 | Capturas de la página |
-| `video.mp4` | 1920 × 1080, 41 s | Video del juego, para subir a YouTube. Se rehace desde `Trailer/` |
+| `video.mp4` | 1920 × 1080, 50 s | Video del juego, para subir a YouTube. Se rehace desde `Trailer/` |
 
 Las piezas se rehacen con los programas de `fuente/`.

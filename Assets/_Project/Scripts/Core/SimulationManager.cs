@@ -54,8 +54,14 @@ namespace BallisticSimulator.Core
         /// <summary>La bala, para mostrar sus datos en vuelo.</summary>
         public BulletController Bullet => _bulletController;
 
-        /// <summary>Altura de la boca del cañón sobre el suelo. Cambia con el ángulo.</summary>
-        public float MuzzleHeight => _muzzleTransform.position.y;
+        /// <summary>
+        /// Eje sobre el que gira el cañón. Las distancias se miden desde ahí, porque la boca se corre
+        /// al cambiar el ángulo.
+        /// </summary>
+        public float CannonX => _muzzleTransform.parent.position.x;
+
+        /// <summary>Boca del cañón: metros por delante del eje y altura sobre el suelo.</summary>
+        public Vector2 Muzzle => new Vector2(_muzzleTransform.position.x - CannonX, _muzzleTransform.position.y);
 
         // ── Sesión activa ─────────────────────────────────────────────────────────
         private SessionData _session;
@@ -195,10 +201,11 @@ namespace BallisticSimulator.Core
                 _bulletController.gameObject.SetActive(false);
 
             _pipCamera?.Deactivate();
-            _targetSpawner?.ResetTargets();
-
-            if (GameStateManager.Instance != null)
+            if (GameStateManager.Instance != null && !GameStateManager.Instance.IsSetup)
+            {
+                _targetSpawner?.Reappear();
                 GameStateManager.Instance.SetState(GameStateManager.SimState.Setup);
+            }
 
             RefreshPreview();
         }
@@ -415,6 +422,13 @@ namespace BallisticSimulator.Core
             return Mathf.FloorToInt((max - min) / Mathf.Max(0.1f, step) + 0.001f) + 1;
         }
 
+        /// <summary>Tira con un ángulo y una velocidad puntuales, por ejemplo los de un tiro del lote.</summary>
+        public void SetShot(float degrees, float metersPerSecond)
+        {
+            _params.InitialVelocity = metersPerSecond;
+            SetAngle(degrees);
+        }
+
         /// <summary>
         /// Lanza un batch test iterando sobre rangos de ángulo y velocidad.
         /// Llamado desde StartBatchTest via coroutine.
@@ -441,7 +455,7 @@ namespace BallisticSimulator.Core
                 AimCannon();
 
                 _batchShotComplete = false;
-                _targetSpawner?.ResetTargets();
+                _targetSpawner?.PlaceAll();
                 LaunchInternal();
 
                 yield return new WaitUntil(() => _batchShotComplete);
@@ -451,7 +465,7 @@ namespace BallisticSimulator.Core
             }
 
             EndBatch();
-            _targetSpawner?.ResetTargets();
+            _targetSpawner?.Reappear();
             GameStateManager.Instance.SetState(GameStateManager.SimState.Setup);
             RefreshPreview();
             OnBatchCompleted?.Invoke(total);
@@ -533,6 +547,7 @@ namespace BallisticSimulator.Core
         {
             if (_bulletController == null || _muzzleTransform == null) return;
 
+            _targetSpawner?.FinishMoving(); // si se dispara mientras la pared se arma
             _boxesHitThisShot = 0;
             _currentShot      = BuildShotData();
 
@@ -569,17 +584,14 @@ namespace BallisticSimulator.Core
             _currentShot.FlightTimeSeconds = time;
             _currentShot.MaxHeightM        = _bulletController?.MaxHeightReached ?? 0f; // MaxHeight ya era relativo al Origin
             _currentShot.BoxesHit          = _boxesHitThisShot;
+            _currentShot.BoxesDown         = hit && _targetSpawner != null ? _targetSpawner.CountDown() : 0;
             _currentShot.RelativeVelocity  = relVel;
             _currentShot.CollisionImpulse  = impulse;
             _currentShot.Timestamp         = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
 
-            if (_muzzleTransform != null)
-            {
-                // Rango horizontal exacto (ignorando la diferencia de altura para la fórmula base de alcance)
-                _currentShot.RangeM = Vector2.Distance(
-                    new Vector2(_muzzleTransform.position.x, _muzzleTransform.position.z),
-                    new Vector2(impactPos.x, impactPos.z));
-            }
+            // Desde el eje del cañón, igual que la distancia a la pared.
+            Vector3 axis = _muzzleTransform.parent.position;
+            _currentShot.RangeM = Vector2.Distance(new Vector2(axis.x, axis.z), new Vector2(impactPos.x, impactPos.z));
 
             _session.AddShot(_currentShot);
             DatabaseManager.Instance?.InsertShot(_currentShot);

@@ -42,7 +42,6 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _LaneHalfWidth: 4.5
     - _Spacing: 10
     m_Colors:
     - _Crack: {r: 0.804, g: 0.835, b: 0.875, a: 1}

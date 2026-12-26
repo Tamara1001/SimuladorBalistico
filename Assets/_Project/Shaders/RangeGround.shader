@@ -13,7 +13,6 @@ Shader "Ballistic/Range Ground"
         _ShadowTint ("Tinte de sombra", Color) = (0.553, 0.616, 0.839, 1)
         [NoScaleOffset] _CrackMap ("Distancia a la grieta (0 a 0,5 m)", 2D) = "white" {}
         _CrackTile ("Tamaño del mosaico de grietas (m)", Vector) = (27.2, 23.5552, 0, 0)
-        _LaneHalfWidth ("Medio ancho del campo (m)", Float) = 4.5
         _Spacing ("Distancia entre marcas (m)", Float) = 10
     }
 
@@ -35,13 +34,13 @@ Shader "Ballistic/Range Ground"
             half4 _LineD;
             half4 _ShadowTint;
             float4 _CrackTile;
-            float _LaneHalfWidth;
             float _Spacing;
         CBUFFER_END
 
         // Posición de la boca del cañón: desde ahí se cuentan los metros.
         float4 _RangeOrigin;   // xyz
         float4 _CannonPosition; // xyz
+        float4 _RangeLane;      // medio ancho junto al cañón, medio ancho en la pared, inicio y fin del ensanche
         ENDHLSL
 
         Pass
@@ -97,10 +96,11 @@ Shader "Ballistic/Range Ground"
                 float section = floor(x / _Spacing);
                 float turn    = section - 4.0 * floor(section / 4.0);
                 half3 side    = turn < 0.5 ? _LineA.rgb : turn < 1.5 ? _LineB.rgb : turn < 2.5 ? _LineC.rgb : _LineD.rgb;
-                color = lerp(color, side, Stripe(abs(abs(z) - _LaneHalfWidth), 0.09) * step(0.0, x));
+                float lane    = lerp(_RangeLane.x, _RangeLane.y, smoothstep(_RangeLane.z, _RangeLane.w, x));
+                color = lerp(color, side, Stripe(abs(abs(z) - lane), 0.09) * step(0.0, x));
 
                 float toMark = abs(frac(x / _Spacing + 0.5) - 0.5) * _Spacing;
-                float inside = step(abs(z), _LaneHalfWidth) * step(_LaneHalfWidth - 1.7, abs(z));
+                float inside = step(abs(z), lane) * step(lane - 1.7, abs(z));
                 color = lerp(color, _Ink.rgb, Stripe(toMark, 0.05) * inside * step(1.0, x));
 
                 // Zona de seguridad: círculo de trazos alrededor del lanzador.

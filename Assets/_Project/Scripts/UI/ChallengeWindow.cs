@@ -3,18 +3,18 @@ using UnityEngine.UIElements;
 
 namespace BallisticSimulator.UI
 {
-    /// <summary>Ventana con los desafíos y su estado. El botón que la abre muestra cuántos van.</summary>
+    /// <summary>Ventana con los desafíos y su estado. La fila que la abre muestra cuántos van.</summary>
     public class ChallengeWindow
     {
         private readonly VisualElement _window;
         private readonly VisualElement _list;
-        private readonly Button        _openButton;
+        private readonly Label         _summary;
 
         public ChallengeWindow(VisualElement hud)
         {
             _window     = hud.Q("challenge-window");
             _list       = hud.Q("challenge-list");
-            _openButton = hud.Q<Button>("btn-challenges");
+            _summary    = hud.Q<Label>("sum-challenges");
             hud.Q<Button>("btn-challenges-close").clicked += Close;
             Close();
             Refresh();
@@ -27,7 +27,7 @@ namespace BallisticSimulator.UI
 
         public void Refresh()
         {
-            _openButton.text = $"Desafíos {ChallengeTracker.CompletedCount}/{Challenge.All.Count}";
+            _summary.text = $"{ChallengeTracker.CompletedCount} de {Challenge.All.Count}";
             _list.Clear();
             foreach (Challenge challenge in Challenge.All)
             {

@@ -6,6 +6,9 @@ const { abrirToma } = await import(pathToFileURL(path.join(kit, 'captura/web.mjs
 const [nombre, url = 'http://localhost:8123/'] = process.argv.slice(2), dir = `Trailer/tomas/${nombre}`;
 
 const oir = () => { // copia todo lo que el juego manda a los parlantes
+  // La música no se graba: la pone el montaje, entera y sin saltos entre tomas.
+  const largo = n => n instanceof AudioBufferSourceNode && n.buffer?.duration > 30, arrancar = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (...a) { if (largo(this)) this.disconnect(); return arrancar.apply(this, a); };
   const conectar = AudioNode.prototype.connect;
   AudioNode.prototype.connect = function (destino, ...resto) {
     if (destino instanceof AudioDestinationNode) {
@@ -20,36 +23,58 @@ const t = await abrirToma({ url, salida: dir, perfil: 'natural', semilla: 11, in
 const { page, mano, marca } = t, k = page.keyboard, dormir = mano.dormir;
 await dormir(11000);
 
-const X = { angulo: a => [28.5 + 4.883 * a, 166], velocidad: v => [28.5 + 439.5 * Math.log(v / 10) / Math.log(50), 321] };
-const disparar = [262, 447], seccion = { proyectil: 594, blanco: 645, entorno: 698, lote: 750 };
-async function poner(x, y, valor) { await page.mouse.click(x, y); await dormir(150); await k.press('Control+A'); for (const c of String(valor)) await k.press(c); await k.press('Enter'); await dormir(250); }
-async function campo(x, y, valor) { await mano.clic([x, y]); await k.press('Control+A'); await dormir(180); for (const c of String(valor)) { await mano.tecla(c, 50); await dormir(110); } await dormir(150); await mano.tecla('Enter', 50); await dormir(250); }
-const abrir = async n => { await page.mouse.click(100, seccion.proyectil); await dormir(500); if (n) { await page.mouse.click(100, seccion[n]); await dormir(600); } };
+// Posiciones en una ventana de 1920 × 1080, con la sección Proyectil cerrada.
+const X = { angulo: a => [20 + 377 * a / 90, 131], velocidad: v => [20 + 377 * Math.log(v / 10) / Math.log(50), 245] };
+const campoAngulo = [290, 91], campoVelocidad = [270, 205], disparar = [208, 331], proyectil = 453, plegar = [1888, 806];
+const seccion = { cajas: 499, entorno: 545, lote: 591 }, fila = (n, i) => seccion[n] + 43 + 42 * i;
+async function poner(punto, valor) { await page.mouse.click(...punto); await dormir(150); await k.press('Control+A'); for (const c of String(valor)) await k.press(c); await k.press('Enter'); await dormir(250); }
+async function campo(punto, valor) { await mano.clic(punto); await k.press('Control+A'); await dormir(180); for (const c of String(valor)) { await mano.tecla(c, 50); await dormir(110); } await dormir(150); await mano.tecla('Enter', 50); await dormir(250); }
+let abierta = 'proyectil';
+const alternar = async n => { await page.mouse.click(100, n === 'proyectil' ? proyectil : seccion[n]); await dormir(500); };
+const abrir = async n => { if (abierta) await alternar(abierta); abierta = n; if (n) await alternar(n); };
+async function volar(desvio, segundos, tecla = 'w') { // arrastra la escena para girar y avanza al mismo tiempo
+  const [x, y] = [1150 - desvio / 2, 420]; await page.mouse.move(x, y); await page.mouse.down(); await k.down(tecla);
+  const pasos = Math.round(segundos * 60); for (let i = 1; i <= pasos; i++) { const u = i / pasos, s = u * u * (3 - 2 * u); await page.mouse.move(x + desvio * s, y + 12 * s); await dormir(1000 / 60 - 2); }
+  await k.up(tecla); await page.mouse.up();
+}
 
 const tomas = {
   async tiro() { // un tiro que pasa de largo, sin grabar; después se corrige y se acierta
-    await abrir(); await poner(360, 114, 37); await poner(330, 267, 18); await page.mouse.click(...disparar); await dormir(9000);
+    await abrir(null); await poner(campoAngulo, 37); await poner(campoVelocidad, 18); await page.mouse.click(...disparar); await dormir(9000);
     await t.grabar(); marca('apuntar'); await mano.leer(500);
     await mano.arrastrar(X.angulo(37), X.angulo(15)); marca('velocidad'); await mano.leer(250);
     await mano.arrastrar(X.velocidad(18), X.velocidad(25)); await mano.leer(700);
-    marca('disparo'); await mano.clic([285, 441]); await mano.leer(8000); marca('fin');
+    marca('disparo'); await mano.clic([225, 326]); await mano.leer(8000); marca('fin');
   },
   async pared() {
-    await abrir('blanco'); await poner(360, 114, 9); await poner(330, 267, 60);
+    await abrir('cajas'); await poner(campoAngulo, 9); await poner(campoVelocidad, 60);
     await t.grabar(); marca('cambiar'); await mano.leer(500);
-    await campo(118, 723, 8); marca('columnas'); await campo(268, 721, 10); await mano.leer(900);
-    marca('disparo'); await mano.clic([270, 452]); await mano.leer(9000); marca('fin');
+    await campo([78, 562], 8); marca('columnas'); await campo([206, 563], 10); await mano.leer(900);
+    marca('disparo'); await mano.clic([214, 334]); await mano.leer(9000); marca('fin');
   },
   async luna() { // con la gravedad de la Tierra queda corto; con la de la Luna llega
-    await abrir('blanco'); await poner(400, 874, 80); await page.mouse.click(100, seccion.blanco); await dormir(500); await page.mouse.click(100, seccion.entorno); await dormir(600);
-    await poner(360, 114, 34); await poner(330, 267, 12);
+    await abrir('cajas'); await poner([340, 688], 80); await abrir('entorno'); await poner(campoAngulo, 34); await poner(campoVelocidad, 12);
     await t.grabar(); marca('gravedad'); await mano.leer(400);
-    await campo(388, 751, '1,62'); marca('luna'); await mano.leer(900);
-    marca('disparo'); await mano.clic([250, 445]); await mano.leer(14500); marca('fin');
+    await campo([335, 588], '1,62'); marca('luna'); await mano.leer(900);
+    marca('disparo'); await mano.clic([200, 328]); await mano.leer(14500); marca('fin');
+  },
+  async bala() { // cambia el tamaño del proyectil y se lo ve a escala
+    await t.grabar(); marca('radio'); await mano.leer(400);
+    await mano.arrastrar([240, 580], [185, 580]); marca('chica'); await mano.leer(500); await mano.arrastrar([185, 580], [252, 580]); marca('grande'); await mano.leer(1500); marca('fin');
   },
   async lote() {
-    await abrir('lote'); await poner(212, 828, 10); await poner(320, 828, 40); await poner(424, 828, 5); await poner(212, 906, 20); await poner(320, 906, 40); await poner(424, 906, 10);
-    await t.grabar(); marca('ejecutar'); await mano.leer(400); await mano.clic([414, 968]); await mano.leer(14000); marca('fin');
+    await abrir('lote'); await page.mouse.click(332, 631); await dormir(400); // «Los dos»
+    for (const [x, y, v] of [[178, 674, 5], [258, 674, 45], [366, 674, 5], [178, 716, 15], [258, 716, 35], [366, 716, 5]]) await poner([x, y], v);
+    await t.grabar(); marca('ejecutar'); await mano.leer(400); await mano.clic([340, 763]); await mano.leer(15500);
+    marca('mejor'); await mano.clic([305, 978]); await mano.leer(2500); marca('fin');
+  },
+  async laguna() { // cámara libre
+    await page.mouse.click(...plegar); await dormir(500); await volar(420, 1.2, 's');
+    await t.grabar(); marca('volar'); await volar(170, 3.4); await mano.leer(900); marca('fin');
+  },
+  async trenes() {
+    await page.mouse.click(...plegar); await dormir(500); await volar(-640, 1.2, 'd');
+    await t.grabar(); marca('volar'); await volar(-170, 2.6); await mano.leer(900); marca('fin');
   },
 };
 await tomas[nombre]();

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace BallisticSimulator.Camera
 {
     /// <summary>
-    /// Vuelo de cámara: clic derecho para mirar, WASD y Q/E para moverse, rueda para avanzar y Shift
+    /// Vuelo de cámara: arrastrar con cualquier botón para mirar, WASD y Q/E para moverse, rueda para avanzar y Shift
     /// para ir rápido. Usa tiempo sin escalar, así funciona con la simulación pausada.
     /// </summary>
     public abstract class FlyCamera : MonoBehaviour

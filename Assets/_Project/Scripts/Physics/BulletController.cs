@@ -9,17 +9,23 @@ namespace BallisticSimulator.Physics
     /// Proyectil con físicas nativas de Unity (Rigidbody, OnCollisionEnter y Continuous Dynamic).
     /// La resistencia al aire es nula para que el vuelo coincida con el preview analítico.
     ///
-    /// El collider mide exactamente el radio configurado. Lo que se agranda es solo la malla
-    /// (<see cref="_visual"/>), porque una bala de pocos milímetros sería invisible en pantalla.
+    /// Hasta el primer contacto el collider mide exactamente el radio configurado. Lo que se agranda es solo
+    /// la malla (<see cref="_visual"/>), porque una bala de pocos milímetros sería invisible en pantalla.
+    ///
+    /// Los golpes contra las cajas se resuelven con un barrido del tramo que la bala recorre en cada paso.
+    /// La detección continua del motor pierde a las balas chicas: entraban en la caja y seguían de largo.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     [RequireComponent(typeof(SphereCollider))]
     public class BulletController : MonoBehaviour
     {
         private const float VisualMagnification = 4f;
-        private const float MinVisualDiameter   = 0.45f;
+        private const float MinVisualDiameter   = 0.34f;
         private const float MaxVisualDiameter   = 1.4f;
         private const float LookAheadSteps      = 2f;
+        private const float Restitution         = 0.25f; // rebote contra la madera
+        private const float MaxBounceSpeed      = 5f;    // una bala rápida se frena en la madera en vez de rebotar
+        private const float MinSweepSpeed       = 3f;    // más lento que esto alcanza con el motor de física
 
         [Tooltip("Malla de la bala. Se escala aparte del collider para que siempre se vea.")]
         [SerializeField] private Transform _visual;
@@ -37,6 +43,7 @@ namespace BallisticSimulator.Physics
         private float _elapsedTime;
         private bool  _flying;
         private bool  _targetsWarned;
+        private bool  _touched;
         private float _groundY;
 
         private Rigidbody      _rb;
@@ -91,6 +98,7 @@ namespace BallisticSimulator.Physics
             _elapsedTime     = 0f;
             _flying          = true;
             _targetsWarned   = false;
+            _touched         = false;
             MaxHeightReached = 0f;
 
             float radius = Mathf.Max(0.001f, BulletRadiusMm / 1000f);
@@ -127,6 +135,7 @@ namespace BallisticSimulator.Physics
 
         private void FixedUpdate()
         {
+            SweepTargets();
             if (!_flying) return;
 
             _elapsedTime += Time.fixedDeltaTime;
@@ -181,29 +190,97 @@ namespace BallisticSimulator.Physics
                 found = true;
             }
 
-            if (!found || _targetsWarned) return;
+            if (found) WarnOnce();
+        }
+
+        // ── Golpes ────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Busca la primera caja en el tramo que se va a recorrer en este paso y le transfiere la cantidad
+        /// de movimiento. Sigue activo después del primer golpe, por si la bala atraviesa la primera capa.
+        /// </summary>
+        private void SweepTargets()
+        {
+            if (_rb.isKinematic) return;
+
+            Vector3 velocity = _rb.linearVelocity;
+            float   speed    = velocity.magnitude;
+            if (speed < MinSweepSpeed) return;
+
+            Vector3 direction = velocity / speed;
+            int count = UnityEngine.Physics.SphereCastNonAlloc(
+                _rb.position, _col.radius, direction, _lookAheadHits, speed * Time.fixedDeltaTime);
+
+            int nearest = -1;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = _lookAheadHits[i];
+                if (hit.distance <= 0f || !hit.collider.CompareTag("Target")) continue; // 0: ya se estaban tocando
+                if (nearest < 0 || hit.distance < _lookAheadHits[nearest].distance) nearest = i;
+            }
+            if (nearest >= 0) Strike(_lookAheadHits[nearest], velocity, direction);
+        }
+
+        private void Strike(RaycastHit hit, Vector3 velocity, Vector3 direction)
+        {
+            Rigidbody box     = hit.rigidbody;
+            float     closing = Vector3.Dot(box.GetPointVelocity(hit.point) - velocity, hit.normal);
+            if (closing <= 0f) return; // la caja se aleja más rápido que la bala
+
+            WarnOnce();
+
+            float   reduced = _rb.mass * box.mass / (_rb.mass + box.mass);
+            float   bounce  = Mathf.Min(Restitution, MaxBounceSpeed / closing);
+            Vector3 impulse = hit.normal * ((1f + bounce) * closing * reduced);
+            box.AddForceAtPosition(-impulse, hit.point, ForceMode.Impulse);
+
+            _rb.position       += direction * hit.distance;
+            _rb.linearVelocity  = velocity + impulse / _rb.mass;
+
+            if (hit.collider.TryGetComponent(out TargetBox target)) target.NotifyHit();
+            RegisterHit(hit.point, hit.normal, hit.collider.gameObject, closing, impulse.magnitude);
+        }
+
+        private void WarnOnce()
+        {
+            if (_targetsWarned) return;
             _targetsWarned = true;
             OnTargetAhead?.Invoke();
         }
 
-        // ── Detección de colisiones (requisito académico) ─────────────────────────
+        /// <summary>Contactos lentos y suelo (requisito académico: OnCollisionEnter).</summary>
         private void OnCollisionEnter(Collision collision)
         {
             if (!_flying) return;
 
-            Vector3 hitPoint = collision.GetContact(0).point;
-
+            ContactPoint contact = collision.GetContact(0);
             if (collision.gameObject.CompareTag("Target"))
-            {
-                _flying = false;
-                _path.Add(hitPoint);
-                OnHit?.Invoke(hitPoint, _elapsedTime, collision.gameObject,
+                RegisterHit(contact.point, contact.normal, collision.gameObject,
                     collision.relativeVelocity.magnitude, collision.impulse.magnitude);
-            }
             else if (collision.gameObject.CompareTag("Ground"))
-            {
-                TriggerLanded(hitPoint);
-            }
+                TriggerLanded(contact.point);
+        }
+
+        private void RegisterHit(Vector3 point, Vector3 normal, GameObject target, float speed, float impulse)
+        {
+            GrowToVisual(point, normal);
+            if (!_flying) return;
+
+            _flying = false;
+            _path.Add(point);
+            OnHit?.Invoke(point, _elapsedTime, target, speed, impulse);
+        }
+
+        /// <summary>
+        /// Después del primer golpe la bala pasa a ocupar el tamaño que se ve. Así rebota y cae sin meterse
+        /// en las cajas ni colarse por las ranuras.
+        /// </summary>
+        private void GrowToVisual(Vector3 point, Vector3 normal)
+        {
+            if (_touched || _visual == null) return;
+            _touched     = true;
+            _col.radius  = Mathf.Max(_col.radius, _visual.localScale.y * 0.5f);
+            _rb.position = point + normal * (_col.radius + 0.01f);
         }
 
         private void TriggerLanded(Vector3 pos)

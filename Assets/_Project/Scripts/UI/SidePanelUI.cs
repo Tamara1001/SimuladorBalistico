@@ -25,7 +25,10 @@ namespace BallisticSimulator.UI
     {
         private const string CustomPreset    = "Personalizado";
         private const string OpenClass       = "is-open";
-        private const long   WallRebuildMs   = 60;
+        private const string StripKey        = "strip-collapsed";
+        private const long   WallRebuildMs   = 30;
+        private const long   ReappearMs      = 280; // espera a que se deje de mover el control
+        private const long   BulletCardMs    = 2600;
         private const long   ToastMs         = 3200;
         private const long   PanelsSlideMs   = 260; // igual que la transición del USS
 
@@ -49,7 +52,16 @@ namespace BallisticSimulator.UI
         private DropdownField    _preset;
         private ParameterControl _angle, _velocity, _mass, _radius, _gravity, _timeScale;
         private ParameterControl _rows, _cols, _depth, _boxSize, _boxMass, _boxDistance;
-        private IVisualElementScheduledItem _wallRebuild;
+        private IVisualElementScheduledItem _wallRebuild, _wallReappear;
+
+        // Tamaño del proyectil
+        private VisualElement _bulletCard;
+        private BulletViewer  _bulletViewer;
+        private Label         _bulletSize, _bulletReference;
+        private IVisualElementScheduledItem _bulletCardHide;
+
+        private VisualElement _cameraHint;
+        private UiIcon        _musicIcon, _soundIcon;
 
         // Acciones y lecturas
         private Button _fireButton, _pauseButton, _stepButton, _resetButton;
@@ -84,7 +96,7 @@ namespace BallisticSimulator.UI
                 _root.panel.visualTree.styleSheets.Add(_root.styleSheets[i]);
 
             _report          = new ShotReport(_hud);
-            _batch           = new BatchPanel(_hud, _sim);
+            _batch           = new BatchPanel(_hud, _sim, UseShot);
             _cloud           = new CloudPanel(_hud, _sim);
             _history         = new HistoryWindow(_hud);
             _challengeWindow = new ChallengeWindow(_hud);
@@ -94,6 +106,7 @@ namespace BallisticSimulator.UI
             BindSections();
             BindOptions();
             BindFlight();
+            BindStrip();
             PrepareInput();
 
             _sim.OnShotCompleted      += HandleShotCompleted;
@@ -105,6 +118,7 @@ namespace BallisticSimulator.UI
             _hud.RegisterCallback<GeometryChangedEvent>(_ => UpdateViewport());
 
             ReadParameters();
+            _batch.Refresh();
             ApplyWall();
             ShowState(_state.CurrentState);
         }
@@ -127,7 +141,10 @@ namespace BallisticSimulator.UI
         private void Update()
         {
             CameraInput.PointerOverUI = IsPointerOverUI();
-            CameraInput.TypingInUI    = _root.focusController?.focusedElement != null;
+            // Un clic en la escena es para la cámara: suelta el campo que se estaba editando.
+            if (CameraInput.LookPressedThisFrame) ReleaseKeyboard();
+            CameraInput.TypingInUI = _root.focusController?.focusedElement != null;
+            if (CameraInput.LookPressedThisFrame) _cameraHint.AddToClassList("is-gone");
             if (!CameraInput.TypingInUI) ReadShortcuts();
             if (_state.IsFiring || _state.IsPaused) UpdateFlight();
         }
@@ -144,15 +161,29 @@ namespace BallisticSimulator.UI
                 .Where(e => e is Button || e is RepeatButton || e is Toggle || e is DropdownField || e is ScrollView)
                 .ForEach(e => e.focusable = false);
 
-            // Un clic en la escena suelta el campo que se estaba editando.
             _root.pickingMode = PickingMode.Ignore;
-            _root.panel.visualTree.RegisterCallback<PointerDownEvent>(_ =>
+            VisualElement panelRoot = _root.panel.visualTree;
+
+            // Tocar cualquier cosa que no sea un campo de texto también lo suelta.
+            panelRoot.RegisterCallback<PointerDownEvent>(e =>
             {
-                if (!IsPointerOverUI()) (_root.focusController.focusedElement as VisualElement)?.Blur();
+                if (e.target is VisualElement target && target.GetFirstOfType<TextField>() == null) ReleaseKeyboard();
+            }, TrickleDown.TrickleDown);
+
+            // Unity usa WASD y las flechas para saltar entre campos: al mover la cámara enfocaba la velocidad
+            // y las teclas se escribían ahí. Solo se conserva Tab.
+            panelRoot.RegisterCallback<NavigationMoveEvent>(e =>
+            {
+                bool isTab = e.direction is NavigationMoveEvent.Direction.Next or NavigationMoveEvent.Direction.Previous;
+                if (isTab && _root.focusController.focusedElement != null) return;
+                e.StopPropagation();
+                _root.focusController.IgnoreEvent(e);
             }, TrickleDown.TrickleDown);
 
             _hud.Query<Button>().ForEach(b => b.clicked += _effects.PlayClick);
         }
+
+        private void ReleaseKeyboard() => (_root.focusController?.focusedElement as VisualElement)?.Blur();
 
         private bool IsPointerOverUI()
         {
@@ -176,6 +207,7 @@ namespace BallisticSimulator.UI
             else if (kb.spaceKey.wasPressedThisFrame) _sim.Fire();
             else if (kb.pKey.wasPressedThisFrame)     _sim.TogglePause();
             else if (kb.rKey.wasPressedThisFrame)     _sim.Reset();
+            else if (kb.mKey.wasPressedThisFrame)     ToggleMusic();
         }
 
         // ── Parámetros ────────────────────────────────────────────────────────────
@@ -185,19 +217,24 @@ namespace BallisticSimulator.UI
             BallisticParameters p    = _sim.Params;
             TargetGridConfig    wall = _targetSpawner.Config;
 
-            _angle     = new ParameterControl(_hud, "angle",     0f,   90f,    p.AngleDegrees,    PushAngle, "0.#");
-            _velocity  = new ParameterControl(_hud, "velocity",  10f,  500f,   p.InitialVelocity, PushAmmo,  "0.#");
-            _mass      = new ParameterControl(_hud, "mass",      0.5f, 25000f, p.BulletMassG,     PushAmmo,  "#,0.#");
-            _radius    = new ParameterControl(_hud, "radius",    1f,   200f,   p.BulletRadiusMm,  PushAmmo);
-            _gravity   = new ParameterControl(_hud, "gravity",   1f,   25f,    p.Gravity,         PushParameters);
-            _timeScale = new ParameterControl(_hud, "timescale", 0.1f, 3f,     p.TimeScale,       PushParameters);
+            _angle     = Control("angle",     0f,   90f,    p.AngleDegrees,    PushParameters, "0.#");
+            _velocity  = Control("velocity",  10f,  500f,   p.InitialVelocity, PushAmmo,       "0.#");
+            _mass      = Control("mass",      0.5f, 25000f, p.BulletMassG,     PushBullet,     "#,0.#");
+            _radius    = Control("radius",    1f,   200f,   p.BulletRadiusMm,  PushBullet);
+            _gravity   = Control("gravity",   1f,   25f,    p.Gravity,         PushParameters);
+            _timeScale = Control("timescale", 0.1f, 3f,     p.TimeScale,       PushParameters);
 
-            _rows        = new ParameterControl(_hud, "rows",    1f,   20f,  wall.Rows,     ScheduleWall, "0");
-            _cols        = new ParameterControl(_hud, "cols",    1f,   20f,  wall.Columns,  ScheduleWall, "0");
-            _depth       = new ParameterControl(_hud, "depth",   1f,   10f,  wall.Depth,    ScheduleWall, "0");
-            _boxSize     = new ParameterControl(_hud, "boxsize", 0.1f, 3f,   wall.BoxSize,  ScheduleWall);
-            _boxMass     = new ParameterControl(_hud, "boxmass", 0.1f, 50f,  wall.BoxMass,  ScheduleWall);
-            _boxDistance = new ParameterControl(_hud, "boxdist", 5f,   150f, wall.Distance, ScheduleWall, "0.#");
+            _rows        = Control("rows",    1f,   20f,  wall.Rows,     ScheduleWall, "0");
+            _cols        = Control("cols",    1f,   20f,  wall.Columns,  ScheduleWall, "0");
+            _depth       = Control("depth",   1f,   10f,  wall.Depth,    ScheduleWall, "0");
+            _boxSize     = Control("boxsize", 0.1f, 3f,   wall.BoxSize,  ScheduleWall);
+            _boxMass     = Control("boxmass", 0.1f, 50f,  wall.BoxMass,  ScheduleReappear);
+            _boxDistance = Control("boxdist", 5f,   150f, wall.Distance, ScheduleReappear, "0.#");
+
+            _bulletCard      = _hud.Q("bullet-card");
+            _bulletViewer    = _hud.Q<BulletViewer>("bullet-viewer");
+            _bulletSize      = _hud.Q<Label>("bullet-size");
+            _bulletReference = _hud.Q<Label>("bullet-reference");
 
             _preset = _hud.Q<DropdownField>("preset-dropdown");
             _preset.choices = _presets.Select(b => b.PresetName).Append(CustomPreset).ToList();
@@ -207,6 +244,10 @@ namespace BallisticSimulator.UI
             });
         }
 
+        /// <summary>Crea un control que suena como una regla al moverse.</summary>
+        private ParameterControl Control(string name, float min, float max, float value, Action onChanged, string format = "0.##") =>
+            new ParameterControl(_hud, name, min, max, value, () => { _effects.PlayTick(); onChanged(); }, format);
+
         private void SelectPreset(int index)
         {
             BulletPreset preset = _presets[index];
@@ -215,6 +256,7 @@ namespace BallisticSimulator.UI
             _mass.Value     = preset.MassGrams;
             _radius.Value   = preset.RadiusMm;
             PushParameters();
+            ShowBulletCard();
         }
 
         private void PushAmmo()
@@ -223,29 +265,48 @@ namespace BallisticSimulator.UI
             PushParameters();
         }
 
-        // Al girar el cañón se mueve la boca, y la distancia a la pared se mide desde ahí.
-        private void PushAngle()
+        private void PushBullet()
         {
-            PushParameters();
-            ScheduleWall();
+            PushAmmo();
+            ShowBulletCard();
+        }
+
+        /// <summary>Muestra un momento el proyectil a escala, junto a algo conocido.</summary>
+        private void ShowBulletCard()
+        {
+            float diameter = _radius.Value * 2f;
+            _bulletReference.text = "junto a " + _bulletViewer.Show(_radius.Value);
+            _bulletSize.text      = $"Ø {(diameter >= 100f ? Numbers.Of(diameter / 10f, "0.#") + " cm" : Numbers.Of(diameter, "0.#") + " mm")} · {FormatMass(_mass.Value)}";
+            _bulletCard.AddToClassList(OpenClass);
+            _bulletCardHide ??= _hud.schedule.Execute(() => _bulletCard.RemoveFromClassList(OpenClass));
+            _bulletCardHide.ExecuteLater(BulletCardMs);
+        }
+
+        private static string FormatMass(float grams) =>
+            grams >= 1000f ? Numbers.Of(grams / 1000f, "0.##") + " kg" : Numbers.Of(grams, "0.#") + " g";
+
+        /// <summary>Lleva a los controles el ángulo y la velocidad de un tiro del lote.</summary>
+        private void UseShot(float degrees, float metersPerSecond)
+        {
+            _angle.Value    = degrees;
+            _velocity.Value = metersPerSecond;
+            PushAmmo();
+            ShowToast($"Listo para tirar a {Numbers.Of(degrees, "0.#")}° y {Numbers.Of(metersPerSecond, "0.#")} m/s");
         }
 
         private void PushParameters()
         {
             RearmIfFinished();
-            _sim.SetVelocity(_velocity.Value);
+            _sim.SetShot(_angle.Value, _velocity.Value);
             _sim.SetMass(_mass.Value);
             _sim.SetRadius(_radius.Value);
             _sim.SetGravity(_gravity.Value);
             _sim.SetTimeScale(_timeScale.Value);
             _sim.SetPresetName(_preset.value);
-            _sim.SetAngle(_angle.Value);
             RefreshForecast();
+            _batch.Refresh();
 
-            float kilos = _mass.Value / 1000f;
-            _hud.Q<Label>("sum-ammo").text = kilos >= 1f
-                ? Numbers.Of(kilos, "0.#") + " kg"
-                : Numbers.Of(_mass.Value, "0.#") + " g";
+            _hud.Q<Label>("sum-ammo").text = $"{FormatMass(_mass.Value)} · {Numbers.Of(_radius.Value, "0.#")} mm";
             _hud.Q<Label>("sum-world").text =
                 $"{Numbers.Of(_gravity.Value, "0.##")} m/s² · {Numbers.Of(_timeScale.Value, "0.##")}×";
         }
@@ -262,7 +323,7 @@ namespace BallisticSimulator.UI
             _gravity.Value   = p.Gravity;
             _timeScale.Value = p.TimeScale;
             _preset.SetValueWithoutNotify(preset);
-            PushAngle();
+            PushParameters();
         }
 
         // Mover un deslizador avisa en cada píxel: esperar un instante evita rearmar la pared cada vez.
@@ -272,10 +333,19 @@ namespace BallisticSimulator.UI
             _wallRebuild.ExecuteLater(WallRebuildMs);
         }
 
+        // La masa no se ve y la distancia se nota poco: la pared vuelve a aparecer para mostrar el cambio.
+        private void ScheduleReappear()
+        {
+            ScheduleWall();
+            _wallReappear ??= _hud.schedule.Execute(() => { if (_state.IsSetup) _targetSpawner.Reappear(); });
+            _wallReappear.ExecuteLater(ReappearMs);
+        }
+
         private void ApplyWall()
         {
             RearmIfFinished();
             if (!_state.IsSetup) return; // se disparó antes de que venciera la espera
+            _report.ClearBatch(); // esos tiros eran contra otra pared
 
             var config = new TargetGridConfig
             {
@@ -302,7 +372,7 @@ namespace BallisticSimulator.UI
 
         private void RefreshForecast()
         {
-            if (_state.IsSetup) _report.ShowForecast(_sim.Params, _sim.MuzzleHeight, _targetSpawner.Config);
+            if (_state.IsSetup) _report.ShowForecast(_sim.Params, _sim.Muzzle, _targetSpawner.Config);
         }
 
         /// <summary>Tocar un parámetro después de un tiro vuelve a preparar la escena.</summary>
@@ -353,13 +423,27 @@ namespace BallisticSimulator.UI
             _pauseButton.text = paused ? "Reanudar" : "Pausar";
 
             if (state == GameStateManager.SimState.Firing && _sim.Bullet.IsFlying && _sim.Bullet.ElapsedTime <= 0f)
+            {
                 _status.text = "";
+                _report.ClearBatch();
+            }
+            if (state == GameStateManager.SimState.BatchRunning) _report.ClearBatch();
 
             RefreshForecast();
+            _batch.Refresh();
             ScheduleViewport(ready);
         }
 
-        private void HandleShotCompleted(ShotData shot) => _report.ShowShot(shot, _sim.LastPath);
+        private void HandleShotCompleted(ShotData shot)
+        {
+            if (!_sim.IsBatchRunning)
+            {
+                _report.ShowShot(shot, _sim.LastPath, _sim.CannonX);
+                return;
+            }
+            _batch.Record(shot);
+            _report.ShowBatchShot(shot, _sim.LastPath, _sim.CannonX, _batch.Hits, _batch.Fired);
+        }
 
         private void HandleBoxCount(int count) =>
             _status.text = count == 1 ? "1 caja golpeada" : $"{count} cajas golpeadas";
@@ -422,7 +506,7 @@ namespace BallisticSimulator.UI
             BallisticParameters p = _sim.Params;
             Vector3 position = bullet.transform.position;
             _flightTime.text     = Numbers.Of(bullet.ElapsedTime, "0.00") + " s";
-            _flightDistance.text = Numbers.Of(position.x - bullet.Origin.x) + " m";
+            _flightDistance.text = Numbers.Of(position.x - _sim.CannonX) + " m";
             _flightHeight.text   = Numbers.Of(position.y) + " m";
             _flightSpeed.text    = Numbers.Of(BulletPhysics.Speed(
                 p.AngleDegrees, p.InitialVelocity, p.Gravity, bullet.ElapsedTime)) + " m/s";
@@ -457,9 +541,31 @@ namespace BallisticSimulator.UI
             slowMotion.SetValueWithoutNotify(_sim.SlowMotionOnImpact);
             slowMotion.RegisterValueChangedCallback(e => _sim.SlowMotionOnImpact = e.newValue);
 
-            var sound = _hud.Q<Toggle>("toggle-sound");
-            sound.SetValueWithoutNotify(!ShotEffects.Muted);
-            sound.RegisterValueChangedCallback(e => ShotEffects.Muted = !e.newValue);
+            _musicIcon = _hud.Q("btn-music").Q<UiIcon>();
+            _soundIcon = _hud.Q("btn-sound").Q<UiIcon>();
+            _musicIcon.Crossed = _effects.MusicMuted;
+            _soundIcon.Crossed = _effects.SoundMuted;
+            _hud.Q<Button>("btn-music").clicked += ToggleMusic;
+            _hud.Q<Button>("btn-sound").clicked += () => _soundIcon.Crossed = _effects.SoundMuted = !_effects.SoundMuted;
+        }
+
+        private void ToggleMusic() => _musicIcon.Crossed = _effects.MusicMuted = !_effects.MusicMuted;
+
+        // ── Franja inferior ───────────────────────────────────────────────────────
+
+        private void BindStrip()
+        {
+            _cameraHint = _hud.Q("camera-hint");
+            CollapseStrip(PlayerPrefs.GetInt(StripKey, 0) == 1);
+            _hud.Q<Button>("btn-strip").clicked += () => CollapseStrip(!_strip.ClassListContains("is-collapsed"));
+            _strip.RegisterCallback<GeometryChangedEvent>(_ => { if (!_state.IsFiring && !_state.IsPaused) UpdateViewport(); });
+        }
+
+        private void CollapseStrip(bool collapsed)
+        {
+            PlayerPrefs.SetInt(StripKey, collapsed ? 1 : 0);
+            _strip.EnableInClassList("is-collapsed", collapsed);
+            _hud.Q("btn-strip").Q<UiIcon>().style.rotate = new Rotate(collapsed ? 180f : 0f);
         }
     }
 }

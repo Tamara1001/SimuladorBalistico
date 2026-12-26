@@ -18,10 +18,13 @@ namespace BallisticSimulator.Camera
         /// <summary>Parte de la pantalla que la UI deja libre para la escena (0 a 1).</summary>
         public static Rect Viewport { get; set; } = new Rect(0f, 0f, 1f, 1f);
 
-        public static bool LookHeld => Mouse.current != null && Mouse.current.rightButton.isPressed;
+        // Cualquiera de los dos botones: un clic en la escena ya es para mover la cámara.
+        public static bool LookHeld =>
+            Mouse.current != null && (Mouse.current.rightButton.isPressed || Mouse.current.leftButton.isPressed);
 
-        public static bool LookPressedThisFrame =>
-            !PointerOverUI && Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
+        /// <summary>Clic en la escena, fuera de los paneles.</summary>
+        public static bool LookPressedThisFrame => !PointerOverUI && Mouse.current != null &&
+            (Mouse.current.rightButton.wasPressedThisFrame || Mouse.current.leftButton.wasPressedThisFrame);
 
         public static Vector2 LookDelta => Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
 

@@ -22,7 +22,6 @@ namespace BallisticSimulator.UI
         private readonly VisualElement _currentSwatch;
         private readonly Label       _title;
         private readonly Label       _detail;
-        private readonly Label       _previousDetail;
         private readonly VisualElement _table;
         private readonly VisualElement _forecast;
 
@@ -38,58 +37,92 @@ namespace BallisticSimulator.UI
             _currentSwatch  = hud.Q("legend-current-swatch");
             _title          = hud.Q<Label>("result-title");
             _detail         = hud.Q<Label>("result-detail");
-            _previousDetail = hud.Q<Label>("result-previous");
             _table          = hud.Q("result-table");
             _forecast       = hud.Q("forecast");
         }
 
         // ── Antes de disparar ─────────────────────────────────────────────────────
 
-        public void ShowForecast(BallisticParameters shot, float muzzleHeight, TargetGridConfig wall)
+        /// <param name="muzzle">Boca del cañón: metros por delante del eje y altura.</param>
+        public void ShowForecast(BallisticParameters shot, Vector2 muzzle, TargetGridConfig wall)
         {
             float angle = shot.AngleDegrees, v0 = shot.InitialVelocity, g = shot.Gravity;
 
-            var origin = new Vector3(0f, muzzleHeight, 0f);
+            var origin = new Vector3(muzzle.x, muzzle.y, 0f);
             Vector2[] curve = System.Array.ConvertAll(
                 BulletPhysics.ComputeTrajectoryPoints(origin, angle, v0, g, 0f, CurvePoints), p => (Vector2)p);
 
-            // ¿Pasa por la cara de la pared?
-            float near   = wall.Distance - wall.BoxSize * 0.5f;
             float vx     = v0 * Mathf.Cos(angle * Mathf.Deg2Rad);
-            float ground = BulletPhysics.FlightTimeToGround(angle, v0, g, muzzleHeight);
-            float toWall = vx > 0.001f ? near / vx : float.PositiveInfinity;
-            bool  hits   = toWall < ground &&
-                           BulletPhysics.Position(origin, angle, v0, g, toWall).y <= wall.Rows * wall.BoxSize;
+            float ground = BulletPhysics.FlightTimeToGround(angle, v0, g, muzzle.y);
+            float toWall = TimeToWall(origin, angle, v0, g, vx, wall);
+            bool  hits   = toWall < ground;
             float end    = hits ? toWall : ground;
+            Vector3 last = BulletPhysics.Position(origin, angle, v0, g, end);
 
-            if (hits) curve = CutAt(curve, near);
+            if (hits) curve = CutAt(curve, last);
 
             // Si choca con la pared antes del punto más alto, cuenta solo lo que llegó a subir.
             bool  reachesApex = BulletPhysics.TimeToApex(angle, v0, g) <= end;
-            float rise        = reachesApex
-                ? BulletPhysics.MaxHeight(angle, v0, g)
-                : BulletPhysics.Position(origin, angle, v0, g, end).y - muzzleHeight;
+            float rise        = reachesApex ? BulletPhysics.MaxHeight(angle, v0, g) : last.y - muzzle.y;
+            float speed       = BulletPhysics.Speed(angle, v0, g, end);
 
             SetForecast("height", "Altura ganada", Numbers.Of(rise) + " m");
             SetForecast("time", hits ? "Tiempo al blanco" : "Tiempo de vuelo", Numbers.Of(end, "0.00") + " s");
-            if (hits) SetForecast("end", "Velocidad final", Numbers.Of(BulletPhysics.Speed(angle, v0, g, end)) + " m/s");
-            else      SetForecast("end", toWall < ground ? "Pasa y cae a" : "Cae corto, a", Numbers.Of(vx * end) + " m");
+            SetForecast("end", "Velocidad final", Numbers.Of(speed) + " m/s");
+            float mass = shot.BulletMassG / 1000f;
+            SetForecast("blow", hits ? DescribeBlow(mass, speed, wall.BoxMass) : "Energía", DescribeEnergy(0.5f * mass * speed * speed));
+
+            SetTitle("Previsto", "",
+                hits                  ? $"Pega en las cajas a {Numbers.Of(last.y)} m de altura" :
+                last.x < wall.Distance ? $"Cae corto, a {Numbers.Of(last.x)} m" :
+                                        $"Pasa por encima y cae a {Numbers.Of(last.x)} m");
 
             _profile.SetWall(wall.Distance, wall.BoxSize, wall.Rows, wall.Depth);
-            _profile.ShowForecast(curve, _lastPath, angle);
+            _profile.ShowForecast(curve, _lastPath, angle, hits);
             SetLegend("Previsto", isForecast: true, _lastShot != null ? $"N.º {_lastShot.ShotId}" : null);
         }
 
-        /// <summary>Recorta la curva donde llega a la distancia <paramref name="x"/>.</summary>
-        private static Vector2[] CutAt(Vector2[] curve, float x)
+        /// <summary>Segundos hasta tocar la pared, de frente o cayendo sobre ella. Infinito si no la toca.</summary>
+        private static float TimeToWall(Vector3 origin, float angle, float v0, float g, float vx, TargetGridConfig wall)
         {
-            int next = System.Array.FindIndex(curve, p => p.x >= x);
+            if (wall.TotalBoxes == 0 || vx < 0.001f) return float.PositiveInfinity;
+            float near = wall.Distance - wall.BoxSize * 0.5f;
+            float far  = near + wall.Depth * wall.BoxSize;
+            float top  = wall.Rows * wall.BoxSize;
+
+            float toFront = (near - origin.x) / vx;
+            if (BulletPhysics.Position(origin, angle, v0, g, toFront).y <= top) return toFront;
+
+            // Pasa por arriba del frente: ¿cae sobre las cajas de atrás?
+            float vy    = v0 * Mathf.Sin(angle * Mathf.Deg2Rad);
+            float under = vy * vy + 2f * g * (origin.y - top);
+            if (under < 0f) return float.PositiveInfinity;
+            float toTop = (vy + Mathf.Sqrt(under)) / g;
+            return origin.x + vx * toTop <= far ? toTop : float.PositiveInfinity;
+        }
+
+        /// <summary>Qué tan fuerte es el golpe, por la velocidad que tomaría una sola caja.</summary>
+        private static string DescribeBlow(float mass, float speed, float boxMass)
+        {
+            float boxSpeed = mass * speed / (mass + boxMass);
+            return boxSpeed < 0.6f ? "Golpe muy débil" :
+                   boxSpeed < 2.5f ? "Golpe suave" :
+                   boxSpeed < 9f   ? "Golpe fuerte" :
+                                     "Golpe demoledor";
+        }
+
+        private static string DescribeEnergy(float joules) =>
+            joules >= 10000f ? Numbers.Of(joules / 1000f, "#,0") + " kJ" : Numbers.Of(joules, joules < 10f ? "0.0" : "#,0") + " J";
+
+        /// <summary>Recorta la curva en <paramref name="end"/>, que está sobre ella.</summary>
+        private static Vector2[] CutAt(Vector2[] curve, Vector2 end)
+        {
+            int next = System.Array.FindIndex(curve, p => p.x >= end.x);
             if (next <= 0) return curve;
 
             var cut = new Vector2[next + 1];
             System.Array.Copy(curve, cut, next);
-            float t = Mathf.InverseLerp(curve[next - 1].x, curve[next].x, x);
-            cut[next] = Vector2.Lerp(curve[next - 1], curve[next], t);
+            cut[next] = end;
             return cut;
         }
 
@@ -101,26 +134,45 @@ namespace BallisticSimulator.UI
 
         // ── Después de disparar ───────────────────────────────────────────────────
 
-        public void ShowShot(ShotData shot, IReadOnlyList<Vector3> path)
+        public void ShowShot(ShotData shot, IReadOnlyList<Vector3> path, float cannonX)
         {
             ShotData previous = _lastShot;
             _beforeLastPath = _lastPath;
-            _lastPath       = Simplify(path);
+            _lastPath       = Simplify(path, cannonX);
             _lastShot       = shot;
 
             _profile.ShowShot(_lastPath, _beforeLastPath, shot.AngleDegrees, shot.ImpactHit);
             SetLegend($"N.º {shot.ShotId}", isForecast: false, previous != null ? $"N.º {previous.ShotId}" : null);
 
-            _title.text          = shot.ImpactHit ? "Impacto" : "Sin impacto";
-            _detail.text         = Describe(shot);
-            _previousDetail.text = previous == null ? "" : $"El tiro anterior: {Describe(previous).ToLowerInvariant()}";
+            SetTitle(shot.ImpactHit ? "Impacto" : "Sin impacto", shot.ImpactHit ? "is-hit" : "is-miss", Describe(shot));
             FillTable(shot, previous);
+        }
+
+        /// <summary>Dibuja un tiro del lote junto a los anteriores.</summary>
+        public void ShowBatchShot(ShotData shot, IReadOnlyList<Vector3> path, float cannonX, int hits, int count)
+        {
+            Vector2[] curve = Simplify(path, cannonX);
+            _profile.ShowBatchShot(curve, shot.AngleDegrees, shot.ImpactHit);
+            SetLegend($"{Numbers.Of(shot.AngleDegrees, "0.#")}° a {Numbers.Of(shot.InitialVelocity, "0.#")} m/s", isForecast: false, null);
+            SetTitle("Lote", "", $"{hits} de {count} tiros aciertan");
+        }
+
+        public void ClearBatch() => _profile.ClearBatch();
+
+        private void SetTitle(string title, string className, string detail)
+        {
+            _title.text  = title;
+            _detail.text = detail;
+            _title.EnableInClassList("is-hit",  className == "is-hit");
+            _title.EnableInClassList("is-miss", className == "is-miss");
         }
 
         private static string Describe(ShotData shot)
         {
+            if (shot.ImpactHit && shot.BoxesDown == 0)
+                return "Pegó, pero no movió ninguna caja. Probá con más masa o velocidad";
             if (shot.ImpactHit)
-                return $"{shot.BoxesHit} de {shot.BoxCount} cajas golpeadas, a {Numbers.Of(shot.RelativeVelocity)} m/s";
+                return $"Movió {shot.BoxesDown} de {shot.BoxCount} cajas, a {Numbers.Of(shot.RelativeVelocity)} m/s";
             if (shot.RangeM < shot.BoxDistanceM)
                 return $"Cayó corto, a {Numbers.Of(shot.RangeM)} m";
             return $"Pasó la pared y cayó a {Numbers.Of(shot.RangeM)} m";
@@ -136,7 +188,8 @@ namespace BallisticSimulator.UI
             AddRow("Distancia",     "0.0",  " m",   shot.RangeM,            previous?.RangeM);
             AddRow("Altura ganada", "0.0",  " m",   shot.MaxHeightM,        previous?.MaxHeightM);
             AddRow("Tiempo",        "0.00", " s",   shot.FlightTimeSeconds, previous?.FlightTimeSeconds);
-            AddRow("Cajas",         "0",    "",     shot.BoxesHit,          previous?.BoxesHit);
+            AddRow("Golpeadas",     "0",    "",     shot.BoxesHit,          previous?.BoxesHit);
+            AddRow("Movidas",       "0",    "",     shot.BoxesDown,         previous?.BoxesDown);
         }
 
         private void AddRow(string caption, string format, string unit, float value, float? previous)
@@ -177,15 +230,15 @@ namespace BallisticSimulator.UI
             _previousLegend.parent.style.display = previous == null ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
-        /// <summary>Pasa el recorrido a (distancia a la boca, altura), con los puntos justos para dibujarlo.</summary>
-        private static Vector2[] Simplify(IReadOnlyList<Vector3> path)
+        /// <summary>Pasa el recorrido a (distancia al cañón, altura), con los puntos justos para dibujarlo.</summary>
+        private static Vector2[] Simplify(IReadOnlyList<Vector3> path, float cannonX)
         {
             int count  = Mathf.Min(path.Count, CurvePoints);
             var points = new Vector2[count];
             for (int i = 0; i < count; i++)
             {
                 Vector3 p = path[count == 1 ? 0 : Mathf.RoundToInt(i * (path.Count - 1f) / (count - 1f))];
-                points[i] = new Vector2(p.x - path[0].x, p.y);
+                points[i] = new Vector2(p.x - cannonX, p.y);
             }
             return points;
         }
