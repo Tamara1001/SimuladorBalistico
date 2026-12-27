@@ -50,9 +50,10 @@ await shot('4-lote');
 
 // Cámara libre, hasta la laguna
 await page.mouse.click(1259, 537); await wait(500);
-await page.mouse.move(500, 300); await page.mouse.down(); await page.keyboard.down('w');
-await page.mouse.move(1090, 330, { steps: 60 }); await wait(900);
-await page.keyboard.up('w'); await page.mouse.up(); await wait(700);
+await page.mouse.move(600, 300); await page.mouse.down(); await page.keyboard.down('s'); // retrocede mientras gira
+for (let i = 1; i <= 60; i++) { await page.mouse.move(600 + 285 * i / 60, 300 + 6 * i / 60); await wait(18); }
+await page.keyboard.up('s'); await page.mouse.up(); await wait(400);
+await page.keyboard.down('w'); await wait(1500); await page.keyboard.up('w'); await wait(700);
 await shot('5-camara-libre');
 console.log('errores:', errors);
 await browser.close();

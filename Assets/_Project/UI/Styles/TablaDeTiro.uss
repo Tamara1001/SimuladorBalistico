@@ -122,9 +122,9 @@
 .chip:hover { background-color: var(--soft); }
 .chip.is-selected { background-color: var(--ink); color: #FFFFFF; }
 .sweep { flex-direction: row; align-items: center; height: 42px; }
-.sweep .caption { width: 94px; }
+.sweep .caption { width: 104px; }
 .sweep .box { flex-grow: 1; flex-basis: 0; width: auto; padding-right: 5px; }
-.sweep-word { margin: 0 5px; font-size: 20px; color: var(--muted); }
+.sweep-word { margin: 0 4px; font-size: 20px; color: var(--muted); }
 .batch-map { height: 150px; margin-top: 10px; }
 .batch-axis { position: absolute; font-size: 18px; color: var(--muted); }
 .batch-axis.is-x { translate: -50% 0; }
